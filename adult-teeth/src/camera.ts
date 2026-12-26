@@ -8,7 +8,7 @@ const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const TILTS = [0, 0.16, 0.32, 0.5, 0.7, 0.9, -0.16, -0.32, 1.1];
 export class Camera {
   yaw: number; pitch = 0.42; pos = new THREE.Vector3(); focus = new THREE.Vector3(); forward = new THREE.Vector3(); reach = 10; private dist = 10; private lift = 0; private hold = 0; private swing = 0; private lead = new THREE.Vector2();
-  /** Set each frame while there is a boss to keep in view. */ boss: { x: number; z: number } | null = null;
+  /** Set each frame while there is a boss to keep in view. */ boss: { x: number; y: number; z: number } | null = null; /** What the lens points at: the hero, or partway to the boss. */ look = new THREE.Vector3(); private gaze = 0;
   constructor(private L: Level, p: Player) { this.yaw = L.start.yaw; this.snap(p); }
   private guide(p: Player): Guide | undefined { return this.L.guides.find(g => (g.look !== 'boss' || this.boss) && p.x >= g.x0 && p.x < g.x1 && p.y >= g.y0 && p.y < g.y1 && p.z >= g.z0 && p.z < g.z1); }
   private aim(g: Guide | undefined, p: Player) {
@@ -47,5 +47,6 @@ export class Camera {
     this.swing += ((score < 0.45 && this.hold <= 0 ? this.roomier(ox, oy, oz) : 0) - this.swing) * k(6); this.yaw += this.swing * dt;
     this.lift += (best - this.lift) * k(5); const clear = see(this.lift); this.reach = clear < this.reach ? clear : Math.min(this.dist, clear, this.reach + (this.dist - this.reach) * k(3) + 0.001); const r = Math.min(this.reach, clear), a = Math.max(-0.4, Math.min(1.45, this.pitch + this.lift)), c = Math.cos(a);
     this.pos.set(ox - dir.x * c * r, oy + Math.sin(a) * r, oz - dir.z * c * r); this.reach = r;
+    const b = this.boss; this.gaze += ((b ? b.y > 4 ? 0.3 : 0.4 : 0) - this.gaze) * k(2.5); this.look.copy(f); if (b) this.look.lerp(new THREE.Vector3(b.x, b.y + 2.6, b.z), this.gaze);
   }
 }

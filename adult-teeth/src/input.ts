@@ -1,17 +1,17 @@
 // Keyboard and controller input, merged into one snapshot per frame.
 
-type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'dash' | 'pause' | 'confirm' | 'back' | 'mute' | 'splat' | 'turnL' | 'turnR' | 'centre';
-export interface Snapshot { x: number; y: number; /** Camera turn and tilt this frame. */ cx: number; cy: number; jump: boolean; jumpP: boolean; dashP: boolean; splatP: boolean; }
+type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'dash' | 'pause' | 'confirm' | 'back' | 'mute' | 'splat' | 'shoot' | 'turnL' | 'turnR' | 'centre';
+export interface Snapshot { x: number; y: number; /** Camera turn and tilt this frame. */ cx: number; cy: number; jump: boolean; jumpP: boolean; dashP: boolean; splatP: boolean; shootP: boolean; }
 const KEYS: Record<string, Action[]> = {
   ArrowLeft: ['left'], KeyA: ['left'], ArrowRight: ['right'], KeyD: ['right'],
   ArrowUp: ['up'], KeyW: ['up'], ArrowDown: ['down'], KeyS: ['down'],
   Space: ['jump', 'confirm'], KeyZ: ['jump'], KeyK: ['jump'],
-  ShiftLeft: ['dash'], ShiftRight: ['dash'], KeyX: ['dash'], KeyJ: ['dash'], KeyC: ['splat'], KeyF: ['splat'], KeyL: ['splat'], KeyQ: ['turnL'], KeyE: ['turnR'], KeyR: ['centre'],
+  ShiftLeft: ['dash'], ShiftRight: ['dash'], KeyX: ['dash'], KeyJ: ['dash'], KeyC: ['splat'], KeyF: ['shoot'], KeyV: ['shoot'], KeyL: ['splat'], KeyQ: ['turnL'], KeyE: ['turnR'], KeyR: ['centre'],
   Enter: ['confirm'], Escape: ['pause', 'back'], KeyP: ['pause'], Backspace: ['back'], KeyM: ['mute'],
 };
 // Standard mapping, as browsers report a DualSense: 0 cross, 1 circle, 2 square, 3 triangle, 4 L1, 5 R1, 6 L2, 7 R2, 9 options, 11 R3, 12-15 d-pad.
 const PAD: Record<number, Action[]> = {
-  0: ['jump', 'confirm'], 1: ['splat', 'back'], 2: ['dash'], 3: ['jump'], 4: ['splat'], 5: ['dash'], 6: ['splat'], 7: ['dash'], 9: ['pause'], 11: ['centre'],
+  0: ['jump', 'confirm'], 1: ['splat', 'back'], 2: ['dash'], 3: ['shoot'], 4: ['splat'], 5: ['dash'], 6: ['splat'], 7: ['dash'], 9: ['pause'], 11: ['centre'],
   12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'],
 };
 
@@ -72,7 +72,7 @@ export class Input {
   controls(dt: number): Snapshot {
     const h = this.held, s = this.stick; let x = s.x, y = s.y; if (!x && !y) { x = +h.has('right') - +h.has('left'); y = +h.has('up') - +h.has('down'); const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } }
     const m = this.mouse, cx = s.cx * 2.9 * dt + (+h.has('turnR') - +h.has('turnL')) * 2.2 * dt + m.x * 0.0026, cy = s.cy * 1.8 * dt + m.y * 0.0022; this.mouse = { x: 0, y: 0 };
-    return { x, y, cx, cy, jump: h.has('jump'), jumpP: this.pressed('jump'), dashP: this.pressed('dash'), splatP: this.pressed('splat') };
+    return { x, y, cx, cy, jump: h.has('jump'), jumpP: this.pressed('jump'), dashP: this.pressed('dash'), splatP: this.pressed('splat'), shootP: this.pressed('shoot') };
   }
   rumble(strong: number, ms: number) {
     if (this.device !== 'pad') return;

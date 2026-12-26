@@ -1,15 +1,15 @@
 // The playable tooth: enamel body, the plaque on it, and the coffee that floods it.
 import * as THREE from 'three';
-import type { Level, Theme } from '../level';
+import type { Level, Look } from '../level';
 import { NOISE, dress, gloss } from './materials';
 
-const TINT: Record<Theme, [enamel: string, warm: string, inside: string]> = { incisor: ['#cfd0cc', '#d2b88c', '#b9785a'], canine: ['#d4d3de', '#c4b2cc', '#8f62a0'], premolar: ['#d8d4c9', '#d8c4a2', '#8f5a3c'], molar: ['#d3cfc5', '#d6c09a', '#85563f'] };
+const TINT: Record<Look, [enamel: string, warm: string, inside: string]> = { incisor: ['#cfd0cc', '#d2b88c', '#b9785a'], canine: ['#d4d3de', '#c4b2cc', '#8f62a0'], premolar: ['#d8d4c9', '#d8c4a2', '#8f5a3c'], molar: ['#d3cfc5', '#d6c09a', '#85563f'], mint: ['#cfdcda', '#a9cfc8', '#4f8f88'], storm: ['#c6ccd4', '#a8b4c4', '#5a6484'], night: ['#c4c4dc', '#a08fc0', '#5a3f8a'], gold: ['#e8b23c', '#c07c18', '#8a4f10'] };
 const vec = (c: string) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(3)},${k.g.toFixed(3)},${k.b.toFixed(3)})`; };
 
 export function buildTooth(L: Level) {
   const M = L.mesh, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(M.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(M.nor, 3)); g.setAttribute('aAo', new THREE.BufferAttribute(M.ao, 1)); g.setAttribute('aIn', new THREE.BufferAttribute(M.carved, 1)); g.setIndex(new THREE.BufferAttribute(M.idx, 1));
-  const [enamel, warm, inside] = TINT[L.theme].map(vec), gum = L.killY.toFixed(1);
-  const mat = dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.3 }), {
+  const [enamel, warm, inside] = TINT[L.look].map(vec), gum = L.killY.toFixed(1);
+  const mat = dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: L.look === 'gold' ? 0.34 : 0.46, metalness: L.look === 'gold' ? 0.72 : 0, clearcoat: 0.35, clearcoatRoughness: 0.3 }), {
     vHead: 'attribute float aAo, aIn; varying float vAo, vIn; varying vec3 vNw;', vert: 'vAo=aAo; vIn=aIn; vNw=normal;', fHead: 'varying float vAo, vIn; varying vec3 vNw;',
     color: `float up=smoothstep(.55,.9,vNw.y), n=fbm(vWp*vec3(.5,.22,.5)); vec3 c=mix(${warm},${enamel},smoothstep(.25,.75,up*.4+n*.35+smoothstep(${gum}-2.,${gum}+13.,vWp.y)*.62)); c*=.95+.09*fbm(vWp*vec3(2.,.6,2.));
       float line=sin(vWp.y*3.2+fbm(vWp*.5)*7.); c*=1.-.035*smoothstep(.2,1.,line)*(1.-up); float crack=abs(fbm(vWp*vec3(.7,.35,.7)+11.)-.5); c*=1.-.15*(1.-smoothstep(0.,.006,crack))*smoothstep(.55,.65,vn(vWp*.4));
@@ -33,8 +33,8 @@ export class Plaque {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aG', new THREE.Float32BufferAttribute(amt, 1)); this.clean = new THREE.BufferAttribute(new Float32Array(amt.length), 1); this.clean.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aC', this.clean); g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.25 }), {
       vHead: 'attribute float aG, aC; varying float vG, vC;', vert: 'vG=aG; vC=aC; transformed+=normal*((.05+.16*vn(position*1.7))*smoothstep(0.,.6,aG)-.03)*(1.-aC*.7);', fHead: 'varying float vG, vC; float wash(){ return smoothstep(.30,.72,vC+(vn(vWp*4.3)-.5)*.55*step(.01,vC)*step(vC,.99)); }',
-      color: `float w=wash(), e=vG+(fbm(vWp*2.3)-.5)*.5; if(e<.26||w>.5) discard; float n=fbm(vWp*2.6); vec3 dirt=mix(vec3(.36,.26,.035),vec3(.82,.63,.13),smoothstep(.25,.72,n)); dirt=mix(dirt,vec3(.48,.50,.10),smoothstep(.5,.8,vn(vWp*1.2+4.))*.5); dirt*=mix(.62,1.,smoothstep(.26,.6,e)); diffuseColor.rgb=mix(dirt,vec3(.86,.98,.94),smoothstep(.12,.5,w)*.85);`,
-      rough: 'roughnessFactor=.26+.28*vn(vWp*6.);', bump: '(fbm(vWp*4.2)*.11+vn(vWp*14.)*.010)*NEAR_BY', glow: 'float w=wash(); totalEmissiveRadiance+=smoothstep(.2,.5,w)*vec3(.05,.22,.20)+vec3(.30,.20,.02)*(.10+.3*pow(1.-ndv,2.));',
+      color: `float w=wash(), e=vG+(fbm(vWp*2.3)-.5)*.5; if(e<.26||w>.5) discard; float n=fbm(vWp*2.6); vec3 dirt=mix(vec3(.36,.26,.035),vec3(.82,.63,.13),smoothstep(.25,.72,n)); dirt=mix(dirt,vec3(.48,.50,.10),smoothstep(.5,.8,vn(vWp*1.2+4.))*.5); dirt*=mix(.62,1.,smoothstep(.26,.6,e))${L.look === 'gold' ? '*vec3(.42,.62,1.1)' : ''}; diffuseColor.rgb=mix(dirt,vec3(.86,.98,.94),smoothstep(.12,.5,w)*.85);`,
+      rough: 'roughnessFactor=.26+.28*vn(vWp*6.);', bump: '(fbm(vWp*4.2)*.11+vn(vWp*14.)*.010)*NEAR_BY', glow: `float w=wash(); totalEmissiveRadiance+=smoothstep(.2,.5,w)*vec3(.05,.22,.20)+vec3(.30,.20,.02)*${L.look === 'gold' || L.look === 'night' ? '.2' : '1.'}*(.10+.3*pow(1.-ndv,2.));`,
     })); this.mesh.receiveShadow = true;
   }
   wipe(ids: number[]) { for (const i of ids) { const v = this.slot[i]; if (v < 0) continue; this.live.set(v, 0); for (const w of this.fringe.get(v) ?? []) this.live.set(w, 0); } }

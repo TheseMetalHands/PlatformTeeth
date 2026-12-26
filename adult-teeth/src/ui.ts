@@ -28,17 +28,17 @@ export function star(g: G, x: number, y: number, r: number, lit: boolean) {
 }
 
 const GLYPH: Record<string, [keys: string, pad: string]> = {
-  move: ['← ↑ ↓ →', 'L'], choose: ['← →', 'L'], jump: ['Space', 'cross'], dash: ['Shift', 'square'], splat: ['C', 'circle'], look: ['Mouse', 'R'], turn: ['Q E', 'R'], pause: ['Esc', 'Options'], ok: ['Space', 'cross'], back: ['Esc', 'circle'],
+  move: ['← ↑ ↓ →', 'L'], choose: ['← →', 'L'], jump: ['Space', 'cross'], dash: ['Shift', 'square'], splat: ['C', 'circle'], shoot: ['F', 'triangle'], look: ['Mouse', 'R'], turn: ['Q E', 'R'], pause: ['Esc', 'Options'], ok: ['Space', 'cross'], back: ['Esc', 'circle'],
 };
 function chip(g: G, name: string, dev: Device, x: number, y: number, size: number, draw: boolean): number {
   const t = GLYPH[name][dev === 'keys' ? 0 : 1];
   if (!t) return 0;
-  const shape = { cross: '#5b9bff', square: '#e07cc8', circle: '#ff6b6b' }[t];
+  const shape = { cross: '#5b9bff', square: '#e07cc8', circle: '#ff6b6b', triangle: '#4fd6b0' }[t];
   if (shape) {
     if (draw) {
       g.fillStyle = '#2b2436'; g.beginPath(); g.arc(x + size * 0.68, y, size * 0.68, 0, 7); g.fill();
       g.strokeStyle = shape; g.lineWidth = size * 0.14; g.lineCap = 'round'; g.beginPath(); const c = x + size * 0.68, r = size * 0.27;
-      if (t === 'cross') { g.moveTo(c - r, y - r); g.lineTo(c + r, y + r); g.moveTo(c + r, y - r); g.lineTo(c - r, y + r); } else if (t === 'square') g.rect(c - r, y - r, r * 2, r * 2); else g.arc(c, y, r * 1.1, 0, 7);
+      if (t === 'cross') { g.moveTo(c - r, y - r); g.lineTo(c + r, y + r); g.moveTo(c + r, y - r); g.lineTo(c - r, y + r); } else if (t === 'square') g.rect(c - r, y - r, r * 2, r * 2); else if (t === 'triangle') { g.moveTo(c, y - r * 1.1); g.lineTo(c + r * 1.1, y + r * 0.8); g.lineTo(c - r * 1.1, y + r * 0.8); g.closePath(); } else g.arc(c, y, r * 1.1, 0, 7);
       g.stroke();
     }
     return size * 1.36;
@@ -80,4 +80,9 @@ export const HINTS: Record<string, string> = {
   river: 'Never swim in coffee. Cross it stone by stone.', peaks: 'Two peaks to climb. The brush gets you started.', glide: 'Bounce over on the bubbles. {jump} again to glide.',
   roast: 'Something big is grumbling in there. Hop across when you are ready.', stun: 'Trick it into a stump, then jump and {splat} on it!',
   cavities: 'Three cavities need filling. The arrow shows the nearest.', well: 'Go down the stair, then {splat} through the tartar.', tunnel: 'A tunnel! Follow it under the tooth.', lake: 'Cross the lake, then {splat} on the cavity.',
+  gob: 'Gobstoppers roll down here. Step aside or jump over them!', chase: 'They are coming from behind now. Run!', ice: 'Mint ice is slippery. Ease off before the edge.', sweep: 'Jump the liquorice as it comes round.', chomp: 'Watch the ring on the floor. Run under when the tooth lifts.',
+  updraft: 'Jump into the rising air and hold {jump} to float up.', gust: 'The wind pushes you along. Lean into it!', wheel: 'Hop on as a cotton roll swings by, and ride it round.', lines: 'Two lines, two ways across. The left one is worth a look.', spin: 'Gobstoppers come round the ramp. Hug the wall or jump them.', root: 'It is a long way down. Hop down the stair one step at a time.', pit: 'Hop down the stair. Something lives at the bottom.',
+  peaks2: 'Up one peak, across, and down the other.', bubbles: 'Bubbles pop as you bounce. Keep hopping!', corners: 'Four cavities, one in each corner. Take them in any order.', caves: 'Three caves run under this tooth. {turn} helps you look around.', canal: 'Take the low tunnel. The cup on the far side wakes the coffee!',
+  midnight: 'It is dark in there. Watch for glowing eyes.', castle: 'Fill the cavity on each of the four towers, then climb the keep.',
+  gobking: 'King Gob is asleep. He will not like being woken.', bounce: 'Dodge until he makes himself dizzy, then jump and {splat} on him!', crud: 'Count Crud hides in there. He breathes through three vents.', vents: '{splat} on all three vents to choke him, then {splat} on him!', drill: 'The dentist went home. The drill did not.', gum: 'Stand by the gum, step away as it dives, then {splat} on it!',
 };

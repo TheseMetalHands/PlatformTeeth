@@ -1,11 +1,11 @@
 // All sound is synthesised here: short effects plus a small step sequencer for music.
-import type { Theme } from './level';
+import type { Look } from './level';
 
 const N = (n: number) => 440 * 2 ** ((n - 69) / 12);
 interface Song { bpm: number; chords: number[][]; lead: (number | null)[]; swing: number; }
 // Lead entries are scale steps above the chord root, one per eighth note over four bars.
 const _ = null;
-const SONGS: Record<Theme | 'menu' | 'boss', Song> = {
+const SONGS: Record<Look | 'menu' | 'boss', Song> = {
   boss: { bpm: 144, swing: 0, chords: [[50, 53, 57], [51, 55, 58], [50, 53, 57], [49, 52, 57]],
     lead: [12, _, 12, 13, _, 12, 8, _, 12, _, 15, _, 13, 12, _, 8, 12, _, 12, 13, _, 15, 19, _, 18, _, 15, 13, 12, _, 11, _] },
   menu: { bpm: 92, swing: 0.18, chords: [[60, 64, 67], [65, 69, 72], [57, 60, 64], [67, 71, 74]],
@@ -18,12 +18,20 @@ const SONGS: Record<Theme | 'menu' | 'boss', Song> = {
     lead: [7, _, 12, 14, _, 12, _, 9, 7, _, 12, 15, _, 12, _, _, 7, _, 11, 12, _, 16, _, 12, 14, _, 12, 7, _, 4, _, _] },
   molar: { bpm: 100, swing: 0.2, chords: [[57, 60, 64], [62, 65, 69], [53, 57, 60], [52, 56, 59]],
     lead: [_, 12, _, 7, _, 3, _, _, _, 12, _, 15, _, 12, _, _, _, 12, _, 16, _, 12, _, 7, _, 12, _, 8, 7, _, _, _] },
+  mint: { bpm: 132, swing: 0.12, chords: [[67, 71, 74], [64, 67, 71], [60, 64, 67], [62, 66, 69]],
+    lead: [7, _, 12, _, 16, 12, _, 7, _, 12, _, 15, _, 12, 10, _, 7, _, 12, 16, _, 19, _, 16, 12, _, 16, _, 12, 9, 7, _] },
+  storm: { bpm: 138, swing: 0, chords: [[57, 60, 64], [55, 59, 62], [53, 57, 60], [55, 59, 62]],
+    lead: [12, _, _, 19, _, _, 15, _, 12, _, _, 16, _, _, 19, _, 12, _, _, 16, _, _, 19, _, 23, _, 19, _, 16, _, 12, _] },
+  night: { bpm: 96, swing: 0.24, chords: [[50, 53, 57], [46, 50, 53], [43, 46, 50], [45, 49, 52]],
+    lead: [12, _, _, 15, _, 12, _, _, 19, _, 16, _, 12, _, _, _, 12, _, 15, _, 19, _, 18, _, 16, _, _, 13, _, 12, _, _] },
+  gold: { bpm: 118, swing: 0, chords: [[60, 64, 67], [67, 71, 74], [57, 60, 64], [65, 69, 72]],
+    lead: [12, _, 12, 12, 16, _, 19, _, 12, _, 11, 12, 16, _, 7, _, 12, _, 15, _, 19, _, 15, 12, 16, _, 12, _, 7, _, 12, _] },
 };
 
 export class Sound {
   private ctx: AudioContext | null = null;
   private sfx!: GainNode; private music!: GainNode; private noiseBuf!: AudioBuffer;
-  private song: Theme | 'menu' | 'boss' | null = null; private wanted: Theme | 'menu' | 'boss' | null = null;
+  private song: Look | 'menu' | 'boss' | null = null; private wanted: Look | 'menu' | 'boss' | null = null;
   private stepAt = 0; private stepN = 0;
   musicOn = true; sfxOn = true;
   private lastMint = 0; private mintRun = 0;
@@ -46,7 +54,7 @@ export class Sound {
     this.sfx.gain.value = this.sfxOn ? 0.5 : 0;
     this.music.gain.setTargetAtTime(this.musicOn ? (duck ? 0.09 : 0.24) : 0, this.ctx.currentTime, 0.1);
   }
-  play(song: Theme | 'menu' | 'boss') {
+  play(song: Look | 'menu' | 'boss') {
     this.wanted = song;
     if (!this.ctx || this.song === song) return;
     this.song = song; this.stepN = 0; this.stepAt = this.ctx.currentTime + 0.08;
@@ -133,6 +141,14 @@ export class Sound {
       case 'stun': S(240, 60, 0.3, 'square', 0.3); Z(0.3, 900, 0.7, 200); [0, 1, 2, 3].forEach(i => S(1100 + i % 2 * 260, 1200, 0.12, 'sine', 0.16, 0.25 + i * 0.13)); break;
       case 'bosshit': S(190, 40, 0.4, 'square', 0.35); Z(0.3, 700, 0.8, 160); S(300, 1300, 0.35, 'triangle', 0.3, 0.05); break;
       case 'bossdie': S(260, 30, 1.2, 'sawtooth', 0.4); Z(1.1, 900, 0.8, 90); [60, 67, 72, 76, 84].forEach((n, i) => S(N(n), N(n), 0.5, 'triangle', 0.36, 0.5 + i * 0.1)); break;
+      case 'double': S(420, 900, 0.16); S(840, 1500, 0.1, 'sine', 0.12, 0.04); break;
+      case 'shoot': S(620, 240, 0.12, 'triangle', 0.4); Z(0.07, 1500, 0.3); break;
+      case 'blob': S(300, 90, 0.12, 'sine', 0.45); Z(0.08, 900, 0.35, 300); break;
+      case 'bonk': S(520, 240, 0.12, 'triangle', 0.5); S(150, 70, 0.16, 'sine', 0.6); break;
+      case 'chomp': S(150, 46, 0.2, 'sine', 0.55); Z(0.1, 700, 0.4, 200); break;
+      case 'life': [72, 76, 79, 84, 88, 91].forEach((n, i) => S(N(n), N(n), 0.3, 'triangle', 0.4, i * 0.07)); break;
+      case 'over': [64, 62, 60, 55, 52].forEach((n, i) => S(N(n), N(n), 0.5, 'triangle', 0.4, i * 0.2)); break;
+      case 'stuck': S(300, 140, 0.16, 'triangle', 0.3); Z(0.08, 500, 0.25); break;
       case 'move': S(620, 720, 0.05, 'sine', 0.25); break;
       case 'select': S(520, 1040, 0.13, 'triangle', 0.4); break;
     }

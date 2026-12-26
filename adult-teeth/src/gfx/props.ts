@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Level, enemyPos, moverPos } from '../level';
 import { BUBBLE_BACK, CRUMBLE_BACK, CRUMBLE_HOLD, State, bubbleReady, crumbleSolid, gateOpen } from '../sim';
+import { BOSS_COLS } from './boss';
+import { figurine } from './figure';
+import { Gear } from './gear';
 import { dress, eyeGlow, film, gloss, slime, sugar } from './materials';
 import { Foe, Kit, ball, fairyCoin3, goldBrush, h1, kit, lumpy, mesh, pasteTube } from './models';
 import { Coffee, raysMaterial } from './tooth';
@@ -18,7 +21,7 @@ const ghost = (): THREE.MeshPhysicalMaterial => new THREE.MeshPhysicalMaterial({
 
 export class Props {
   root = new THREE.Group(); private k = kit(); private foes: Foe[]; private films: THREE.ShaderMaterial[] = []; private movers: THREE.Object3D[] = []; private crumbles: THREE.Object3D[] = []; private plugs: THREE.Object3D[] = []; private bubbles: THREE.Object3D[] = []; private brushes: THREE.Object3D[] = []; private picks: THREE.Object3D[] = [];
-  private cups: { flag: THREE.Mesh; water: THREE.Mesh }[] = []; private cores: { open: THREE.Object3D; full: THREE.Object3D; light: THREE.PointLight }[] = []; private goal: THREE.Object3D; private cage: THREE.Mesh; private rays: THREE.Mesh; private pools: Coffee[] = []; private shots: THREE.Mesh[] = []; private marks: THREE.Mesh[] = []; private flood?: Coffee;
+  private cups: { flag: THREE.Mesh; water: THREE.Mesh }[] = []; private cores: { open: THREE.Object3D; full: THREE.Object3D; light: THREE.PointLight }[] = []; private goal: THREE.Object3D; private cage: THREE.Mesh; private rays: THREE.Mesh; private pools: Coffee[] = []; private shots: THREE.Mesh[] = []; private marks: THREE.Mesh[] = []; private flood?: Coffee; private gear: Gear; private blobs: THREE.Mesh[] = [];
 
   constructor(private L: Level) {
     const { root, k } = this; const put = (o: THREE.Object3D, x: number, y: number, z: number, yaw = 0) => { o.position.set(x, y, z); o.rotation.y = yaw; root.add(o); return o; };
@@ -30,10 +33,10 @@ export class Props {
     for (const b of L.bubbles) { const m = film(); this.films.push(m); this.bubbles.push(put(mesh(new THREE.SphereGeometry(b.r, 36, 24), m, [0, 0, 0], 1, false), b.x, b.y, b.z)); }
     for (const b of L.brushes) { const { g, tuft } = brushPad(k); this.brushes.push(tuft); put(g, b.x, b.y, b.z); }
     for (const s of L.spikes) { const o = new THREE.Group(); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = Math.sqrt(i / 16) * s.r, h = 0.7 + h1(i + s.x) * 0.5, c = mesh(new THREE.ConeGeometry(0.17, 1, 6), k.pinkGlass, [Math.cos(a) * r, h * 0.42, Math.sin(a) * r], [1, h, 1]); c.rotation.set(Math.sin(a) * r * 0.35, 0, -Math.cos(a) * r * 0.35); o.add(c); } put(o, s.x, s.y, s.z); }
-    for (const p of L.pools) { const c = new Coffee(p.hx, p.hz, p.round); this.pools.push(c); put(c.root, p.x, p.y, p.z); } if (L.flood) { this.flood = new Coffee(34, 34, true); this.flood.root.visible = false; root.add(this.flood.root); }
+    for (const p of L.pools) { const c = new Coffee(p.hx, p.hz, p.round); this.pools.push(c); put(c.root, p.x, p.y, p.z); } if (L.flood) { this.flood = new Coffee(70, 70, true); this.flood.root.visible = false; root.add(this.flood.root); }
     for (const z of L.zips) { const pts = z.pts.map(p => new THREE.Vector3(...p)); root.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 5, 0.06, 8), k.floss)); for (const p of [pts[0], pts[pts.length - 1]]) { root.add(mesh(ball, k.gold, [p.x, p.y, p.z], 0.24)); const t = mesh(new THREE.TorusGeometry(0.26, 0.06, 10, 24), k.coral, [p.x, p.y, p.z]); t.rotation.y = 1; root.add(t); } }
     const mint = dress(gloss(0xffffff, 0.12), { color: 'float a=atan(vOp.z,vOp.x)+length(vOp.xz)*5.; float w=.12; diffuseColor.rgb=mix(vec3(.98,1.,.99),vec3(.0,.62,.42),smoothstep(-w,w,sin(a*3.)));', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.16+.3*pow(1.-ndv,2.));' }), mintG = new THREE.LatheGeometry([[0, -0.09], [0.18, -0.09], [0.25, -0.055], [0.27, 0], [0.25, 0.055], [0.18, 0.09], [0, 0.09]].map(p => new THREE.Vector2(...p as [number, number])), 28);
-    for (const p of L.pickups) { const o = new THREE.Group(); if (p.kind === 'mint') { const m = mesh(mintG, mint); m.rotation.x = Math.PI / 2 - 0.25; o.add(m); } else { const c = p.kind === 'coin' ? fairyCoin3(k) : pasteTube(k); c.scale.setScalar(1.35); o.add(c); } this.picks.push(put(o, p.x, p.y, p.z)); }
+    for (const p of L.pickups) { const o = new THREE.Group(); if (p.kind === 'mint') { const m = mesh(mintG, mint); m.rotation.x = Math.PI / 2 - 0.25; o.add(m); } else if (p.kind === 'life') { const f = figurine(), glow = film(0x8ff5e6); this.films.push(glow); f.position.y = -0.5; f.scale.setScalar(0.95); o.add(f, mesh(new THREE.SphereGeometry(0.82, 30, 20), glow, [0, 0.05, 0], 1, false)); } else { const c = p.kind === 'coin' ? fairyCoin3(k) : pasteTube(k); c.scale.setScalar(1.35); o.add(c); } this.picks.push(put(o, p.x, p.y, p.z)); }
     for (const c of L.checkpoints) {
       const g = new THREE.Group(), water = mesh(new THREE.CylinderGeometry(0.44, 0.38, 0.55, 28), k.water, [0, 0.34, 0], 1, false), rim = mesh(new THREE.TorusGeometry(0.5, 0.035, 8, 32), k.white, [0, 0.98, 0]), pole = mesh(new THREE.CapsuleGeometry(0.055, 2.1, 6, 12), k.gold, [0.1, 1.2, 0]), flag = mesh(new THREE.PlaneGeometry(1.1, 0.64, 14, 4), ghost(), [0.78, 1.95, 0]); rim.rotation.x = Math.PI / 2; pole.rotation.z = -0.1;
       g.add(mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.08, 28), k.white, [0, 0.04, 0]), water, mesh(new THREE.CylinderGeometry(0.5, 0.42, 0.96, 32, 1, true), k.glass, [0, 0.5, 0]), rim, pole, flag); put(g, c.x, c.y, c.z); this.cups.push({ flag, water });
@@ -45,7 +48,8 @@ export class Props {
       full.add(mesh(ball, fill, [0, 0.02, 0], [1.6, 0.4, 1.6]), mesh(ball, fill, [0, 0.32, 0], [1.0, 0.4, 1.0]), mesh(ball, fill, [0, 0.66, 0], [0.46, 0.4, 0.46])); g.add(open, full); const light = new THREE.PointLight(0xa040ff, 30, 13, 1.7); light.position.y = 2.2; g.add(light); put(g, c.x, c.y, c.z); this.cores.push({ open, full, light });
     }
     const q = L.goal; this.goal = goldBrush(k); put(this.goal, q.x, q.y, q.z); this.goal.scale.setScalar(1.25); const cm = film(0xb57bff); this.films.push(cm); this.cage = mesh(new THREE.SphereGeometry(1.9, 40, 28), cm, [q.x, q.y + 1.5, q.z], 1, false); root.add(this.cage); this.rays = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), raysMaterial()); this.rays.position.set(q.x, q.y + 1.6, q.z); this.rays.frustumCulled = false; root.add(this.rays);
-    const drop = sugar(L.boss ? 0xb8662a : 0xc6ee2b); for (let i = 0; i < 6; i++) { const s = mesh(new THREE.IcosahedronGeometry(0.28, 1), drop), r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.7, depthWrite: false })); r.rotation.x = -Math.PI / 2; s.visible = r.visible = false; this.shots.push(s); this.marks.push(r); root.add(s, r); }
+    this.gear = new Gear(L, k); root.add(this.gear.root); const paste = dress(gloss(0xffffff, 0.2), { color: 'float s=fract(vOp.y*1.3+atan(vOp.z,vOp.x)*.3183); diffuseColor.rgb=s<.3?vec3(.01,.60,.56):s>.5&&s<.66?vec3(.93,.09,.11):vec3(.97,.98,1.);', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*.25;' }); for (let i = 0; i < 6; i++) { const m = mesh(ball, paste, [0, 0, 0], 0.24); m.visible = false; this.blobs.push(m); root.add(m); }
+    const drop = sugar(L.boss ? BOSS_COLS[L.boss.kind].shot : 0xc6ee2b); for (let i = 0; i < 6; i++) { const s = mesh(new THREE.IcosahedronGeometry(0.28, 1), drop), r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.7, depthWrite: false })); r.rotation.x = -Math.PI / 2; s.visible = r.visible = false; this.shots.push(s); this.marks.push(r); root.add(s, r); }
   }
 
   update(S: State, t: number, dt: number, brushHit: number[], hx: number, hy: number, hz: number) {
@@ -58,7 +62,8 @@ export class Props {
     this.cups.forEach((c, i) => { const on = S.checkpoint === i, m = c.flag.material as THREE.MeshPhysicalMaterial; m.color.set(on ? 0x0fb8ab : 0x8d7f8a); c.water.visible = on; if (!close(L.checkpoints[i], 40)) return; const p = c.flag.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const u = (j % 15) / 14; p.setZ(j, Math.sin(u * 7 - t * (on ? 7 : 2)) * 0.13 * u); p.setY(j, (0.32 - Math.floor(j / 15) * 0.16) * (1 - u * 0.3) - (on ? 0 : u * u * 0.6)); } p.needsUpdate = true; c.flag.geometry.computeVertexNormals(); });
     this.cores.forEach((c, i) => { const f = !!S.filled[i]; c.open.visible = !f; c.full.visible = f; c.open.scale.set(1 + Math.sin(t * 3) * 0.02, 1 + Math.sin(t * 3 + 1) * 0.05, 1); c.light.color.set(f ? 0x7fffee : 0xa040ff); });
     const open = gateOpen(S); this.cage.visible = !open; this.rays.visible = open; this.goal.position.y = L.goal.y + (open ? 0.2 + Math.sin(t * 2.6) * 0.1 : 0); this.goal.rotation.y = open ? t * 1.1 : 0.4;
-    this.pools.forEach(p => p.update(t)); if (this.flood) { const f = this.flood.root; f.visible = S.floodOn || (S.floodDone && S.floodY > L.killY - 2); f.position.y = S.floodY; if (f.visible) this.flood.update(t); }
+    this.gear.update(S, t, dt, hx, hz); this.blobs.forEach((o, i) => { const b = S.blobs[i]; o.visible = !!b; if (b) { o.position.set(b.x, b.y, b.z); o.rotation.set(t * 9, t * 13, 0); } });
+    this.pools.forEach(p => p.update(t)); if (this.flood) { const f = this.flood.root; f.visible = S.floodOn || (S.floodDone && S.floodY > L.killY - 2); f.position.set(hx, S.floodY, hz); if (f.visible) this.flood.update(t); }
     this.shots.forEach((o, i) => { const s = S.shots[i], r = this.marks[i]; o.visible = r.visible = !!s; if (!s) return; o.position.set(s.x, s.y, s.z); o.rotation.set(t * 5, t * 7, 0); const y = L.field.floor(s.x, s.y, s.z, 25); r.visible = y !== null; if (y !== null) { r.position.set(s.x, y + 0.08, s.z); r.scale.setScalar(0.6 + Math.min(1, (s.y - y) / 5) * 0.8); } });
   }
 }

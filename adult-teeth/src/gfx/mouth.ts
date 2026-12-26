@@ -1,7 +1,7 @@
 // A grown-up's mouth: thirty-two teeth set in gums, with lips, stubble, tongue and palate.
 // It is the map and title screen; photographed from inside, it is the backdrop of every level.
 import * as THREE from 'three';
-import type { Theme } from '../level';
+import type { Look } from '../level';
 import { dress, flesh, gold, toothEnamel } from './materials';
 
 export type Kind = 'incisor' | 'canine' | 'premolar' | 'molar';
@@ -114,8 +114,8 @@ export class Mouth {
     this.key = new THREE.DirectionalLight(0xfff1e2, 1.9); this.key.position.set(-6, 9, 15); this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); Object.assign(this.key.shadow.camera, { left: -10, right: 10, top: 9, bottom: -9, near: 1, far: 40 }); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.035; this.key.shadow.radius = 5;
     this.hemi = new THREE.HemisphereLight(0xffd9d2, 0x7a1f38, 0.35); this.rim = new THREE.DirectionalLight(0xffb0c0, 0.5); this.rim.position.set(9, 3, 6); this.inner = new THREE.PointLight(0xff5a5a, 9, 14, 1.6); this.inner.position.set(0, 0.4, 0.4); s.add(this.key, this.hemi, this.rim, this.inner);
   }
-  theme(t: Theme) {
-    const c = { incisor: [0xfff0e0, 0xffd6cc, 0x8c2840, 0xff6a62, 2.0], canine: [0xd8c4ff, 0xb79cf0, 0x3a1450, 0xc04cff, 1.4], premolar: [0xffe0b8, 0xffc48a, 0x5c2a30, 0xffa040, 1.8], molar: [0xffe7cf, 0xffc9b0, 0x702038, 0xff7a48, 1.8] }[t]; this.key.color.set(c[0]); this.hemi.color.set(c[1]); this.hemi.groundColor.set(c[2]); this.inner.color.set(c[3]); this.key.intensity = c[4];
+  theme(t: Look) {
+    const c = { incisor: [0xfff0e0, 0xffd6cc, 0x8c2840, 0xff6a62, 2.0], canine: [0xd8c4ff, 0xb79cf0, 0x3a1450, 0xc04cff, 1.4], premolar: [0xffe0b8, 0xffc48a, 0x5c2a30, 0xffa040, 1.8], molar: [0xffe7cf, 0xffc9b0, 0x702038, 0xff7a48, 1.8], mint: [0xe4fff6, 0xa8f0e0, 0x1c5a5c, 0x4cf0d8, 1.7], storm: [0xc4dcff, 0x8fb0e0, 0x24304e, 0x5aa0ff, 1.2], night: [0x8f9cff, 0x5a50b0, 0x120a2c, 0x8040ff, 0.8], gold: [0xffedb0, 0xffd880, 0x6a3810, 0xffb030, 2.0] }[t]; this.key.color.set(c[0]); this.hemi.color.set(c[1]); this.hemi.groundColor.set(c[2]); this.inner.color.set(c[3]); this.key.intensity = c[4];
   }
   update(t: number) { this.uv.rotation.z = Math.sin(t * 1.2) * 0.07; this.tng.scale.y = 0.95 + Math.sin(t * 0.9) * 0.02; }
   /** Biting-surface centre of a tooth, in world space. */
