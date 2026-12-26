@@ -49,7 +49,7 @@ export interface Gust { x: number; y: number; w: number; h: number; fx: number; 
 export interface Toffee { x: number; y: number; w: number; }
 /** A giant gobstopper that rolls after the hero. `ys` is the height it rolls at, per column. */
 export interface Chase { trigger: number; start: number; stop: number; speed: number; r: number; ys: Float32Array; }
-export interface Boss { kind: 'queen' | 'king'; x: number; x2: number; y: number; hp: number; }
+export interface Boss { kind: 'queen' | 'king' | 'bull' | 'chill' | 'gobbler'; x: number; x2: number; y: number; hp: number; }
 export interface Soda { triggerY: number; startY: number; stopY: number; speed: number; }
 
 export type Theme = 'incisor' | 'canine' | 'molar';
@@ -279,14 +279,49 @@ export function chaseY(c: Chase, x: number) {
   return c.ys[i] + (c.ys[i + 1] - c.ys[i]) * k * k * (3 - 2 * k) - c.r;
 }
 
+// The Toffee Bull paws the ground, charges into the far wall and sees stars. The Big Chill hangs over the hero, drops and
+// gets its stick jammed. The Gumball Gobbler spits gumballs, then opens wide and breathes in.
+export const BULL = { wind: 1, run: 1, dizzy: 2.3, cycle: 5 }, CHILL = { hover: 1.7, shake: 0.4, drop: 0.24, dizzy: 2.1, cycle: 5.1 }, GOB = { balls: [0.7, 1.35, 2], open: 3.3, dizzy: 2.4, hop: 0.8, cycle: 6.6 };
+/** Half-width and height of the bosses that stand on their own feet, and the part of a round in which they can be hit. */
+export const BODY: Partial<Record<Boss['kind'], { w: number; h: number; from: number; to: number; cycle: number }>> = {
+  bull: { w: 60, h: 86, from: BULL.wind + BULL.run, to: BULL.wind + BULL.run + BULL.dizzy, cycle: BULL.cycle },
+  chill: { w: 48, h: 126, from: CHILL.hover + CHILL.shake + CHILL.drop, to: CHILL.hover + CHILL.shake + CHILL.drop + CHILL.dizzy, cycle: CHILL.cycle },
+  gobbler: { w: 50, h: 128, from: GOB.open, to: GOB.open + GOB.dizzy, cycle: GOB.cycle },
+};
 export const KING_WIND = 0.8, KING_HOP = 0.75, KING_DIZZY = 2, KING_CYCLE = 4, QUEEN_CYCLE = 5.4, QUEEN_DROPS = [0.9, 1.8, 3.6, 4.5];
 const STOPS = [0.5, 0.14, 0.84, 0.4, 0.72, 0.12, 0.55, 0.88, 0.25];
-/** Where the boss is, `t` seconds into its `n`th round. `wave` is how far King Tartar's shockwaves have run, or -1. */
-export function bossPos(b: Boss, n: number, t: number) {
-  const span = b.x2 - b.x;
-  if (b.kind === 'queen') { const a = t / QUEEN_CYCLE * Math.PI * 2; return { x: b.x + span * (0.5 + 0.38 * Math.sin(a)), y: b.y - T * (3.2 + 1.8 * Math.cos(a * 2)), dizzy: false, air: true, wave: -1 }; }
+/** Where the boss is, `t` seconds into its `n`th round. `wave` is how far King Tartar's shockwaves have run, or -1. `bx` is the spot the Big Chill is aiming at. */
+export function bossPos(b: Boss, n: number, t: number, bx = (b.x + b.x2) / 2) {
+  const span = b.x2 - b.x, body = BODY[b.kind], dizzy = !!body && t >= body.from && t < body.to, ease = (v: number) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
+  if (b.kind === 'bull') {
+    const side = n % 2 ? 1 : -1, far = span / 2 - 62, k = Math.max(0, Math.min(1, (t - BULL.wind) / BULL.run)), back = t < BULL.wind ? Math.sin(t / BULL.wind * Math.PI) * 10 : 0;
+    return { x: (b.x + b.x2) / 2 - side * (far + back - 2 * far * k ** 1.5), y: b.y, dizzy, air: k > 0 && k < 1, wave: -1, dir: side * (t > BULL.cycle - 0.4 ? -1 : 1) };
+  }
+  if (b.kind === 'chill') {
+    const top = b.y - T * 4.7, at = CHILL.hover + CHILL.shake, down = Math.max(0, Math.min(1, (t - at) / CHILL.drop)), up = ease((t - at - CHILL.drop - CHILL.dizzy) / (CHILL.cycle - at - CHILL.drop - CHILL.dizzy));
+    return { x: bx, y: top + (b.y - top) * (down * down - up), dizzy, air: !dizzy, wave: -1, dir: 0 };
+  }
+  if (b.kind === 'gobbler') {
+    const side = n % 2 ? -1 : 1, k = ease((t - GOB.cycle + GOB.hop) / GOB.hop), far = span / 2 - 58;
+    return { x: (b.x + b.x2) / 2 + side * far * (1 - 2 * k), y: b.y - T * 4 * 4 * k * (1 - k), dizzy, air: k > 0 && k < 1, wave: -1, dir: -side };
+  }
+  if (b.kind === 'queen') { const a = t / QUEEN_CYCLE * Math.PI * 2; return { x: b.x + span * (0.5 + 0.38 * Math.sin(a)), y: b.y - T * (3.2 + 1.8 * Math.cos(a * 2)), dizzy: false, air: true, wave: -1, dir: 0 }; }
   const from = STOPS[n % 9], to = STOPS[(n + 1) % 9], k = Math.max(0, Math.min(1, (t - KING_WIND) / KING_HOP)), down = t - KING_WIND - KING_HOP;
-  return { x: b.x + span * (from + (to - from) * k), y: b.y - T * 4.4 * 4 * k * (1 - k), dizzy: down > 0 && down < KING_DIZZY, air: k > 0 && k < 1, wave: down > 0 && down < 1.4 ? 64 + down * 330 : -1 };
+  return { x: b.x + span * (from + (to - from) * k), y: b.y - T * 4.4 * 4 * k * (1 - k), dizzy: down > 0 && down < KING_DIZZY, air: k > 0 && k < 1, wave: down > 0 && down < 1.4 ? 64 + down * 330 : -1, dir: 0 };
+}
+/** Things in the air that a boss has thrown: toffee shaken from above, icicles kicked up, or gumballs. `hurt` is how many hits it has taken. */
+export function bossShots(b: Boss, n: number, t: number, bx: number, hurt: number) {
+  const out: { x: number; y: number; r: number; i: number }[] = [], span = b.x2 - b.x;
+  if (b.kind === 'bull' && hurt) for (let i = 0; i < 2 + hurt; i++) {
+    const age = t - BULL.wind - BULL.run - 0.1 - i * 0.28, y = b.y - T * 9 + 380 * age * age; if (age > 0 && y < b.y - 10) out.push({ x: b.x + span * ((0.2 + i * 0.37 + n * 0.23) % 0.8 + 0.1), y, r: 22, i });
+  }
+  if (b.kind === 'chill') for (let i = 0; i < (hurt ? 4 : 2); i++) {
+    const age = t - CHILL.hover - CHILL.shake - CHILL.drop, s = i % 2 ? 1 : -1, y = b.y - 20 - 520 * age + 700 * age * age, x = bx + s * (50 + age * (i > 1 ? 420 : 240)); if (age > 0 && y < b.y - 8 && x > b.x && x < b.x2) out.push({ x, y, r: 18, i });
+  }
+  if (b.kind === 'gobbler') for (let i = 0; i < (hurt ? 3 : 2); i++) {
+    const age = t - GOB.balls[i]; if (age < 0) continue; const q = bossPos(b, n, 0), x = q.x + q.dir * (56 + age * 370), hop = Math.abs(Math.cos(age * 4.1 + 0.5)); if (x > b.x && x < b.x2) out.push({ x, y: b.y - 20 - hop * 74, r: 20, i });
+  }
+  return out;
 }
 /** Gumdrops the queen has in the air. */
 export function queenDrops(b: Boss, t: number) {

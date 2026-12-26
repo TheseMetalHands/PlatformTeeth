@@ -2,7 +2,7 @@
 
 Two platform games starring Squirt, a caped blob of toothpaste who cleans every tooth in the mouth.
 
-1. **Squirt! The Baby Teeth** (2D, 20 levels): eight fast incisor runs, four canine climbs and eight molar caves, with a gobstopper chase and two bosses. Teeth unlock one after another.
+1. **Squirt! The Baby Teeth** (2D, 20 levels): eight fast incisor runs, four canine climbs and eight molar caves, with a gobstopper chase and five bosses (levels 5, 10, 15, 18 and 20). Teeth unlock one after another. The pause menu has a graphics setting and shows the frame rate.
 2. A 3D game in an adult mouth, 32 levels planned.
 
 ## Play

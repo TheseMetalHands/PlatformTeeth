@@ -1,9 +1,10 @@
-// Fountains, yawns, the gobstopper and the two bosses.
+// Fountains, yawns, the gobstopper, the Sugar Queen and King Tartar.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Gust, KING_CYCLE, KING_HOP, KING_WIND, Level, T, bossPos, chaseY, gustPower, queenDrops } from '../level';
 import type { SimState } from '../sim';
 import { NOISE, noise, dress, eyeGlow, film, gloss, slime, sugar } from './materials';
+import { Bull, Chill, Gobbler } from './bosses';
 import { Kit, ball, eyes, h1, lumpy, mesh } from './props3';
 
 const U = 1 / T;
@@ -115,7 +116,7 @@ export class Extras {
   constructor(L: Level, k: Kit) {
     for (const g of L.gusts) this.parts.push(g.fy ? new Fountain(g, k) : new Breath(g));
     if (L.chase) this.parts.push(new Gobstopper(L));
-    if (L.boss) { const b = L.boss.kind === 'king' ? new King(L, k) : new Queen(L, k); b.attach(this.root); this.parts.push(b); }
+    if (L.boss) { const b = new { king: King, queen: Queen, bull: Bull, chill: Chill, gobbler: Gobbler }[L.boss.kind](L, k); b.attach(this.root); this.parts.push(b); }
     for (const p of this.parts) this.root.add(p.root);
   }
   update(S: SimState, t: number, dt: number, camX: number) { for (const p of this.parts) p.update(S, t, dt, camX); }

@@ -2,6 +2,10 @@
 import { LevelBuilder } from '../level';
 
 const open = (w: number, h = 21, y = 12) => { const b = new LevelBuilder(w, h), g = b.path(0, y); b.fill(0, 0, 2, y); b.startAt(5, y); return { b, g }; };
+/** A boss arena at the end of a level: a low wall on each side, and the golden brush beyond. */
+const arena = (b: LevelBuilder, g: ReturnType<LevelBuilder['path']>, kind: Parameters<LevelBuilder['bossAt']>[0]) => {
+  b.checkpoint(g.x - 1.6, g.y); g.step(-2).flat(2).step(2); const x = g.x, y = g.y; g.flat(20); b.bossAt(kind, x, x + 20, y, 3); b.hint(x, y - 9, 20, kind); g.step(-3).flat(2).step(3).flat(9); b.goalAt(g.x - 4, y);
+};
 /** A floss line with mints hanging under it. */
 const line = (b: LevelBuilder, x: number, y: number, dx: number, dy: number, n = 5) => { b.zip(x, y, x + dx, y + dy); for (let i = 0; i < n; i++) { const k = (i + 1) / (n + 1); b.mint(x + dx * k, y + dy * k + 1.1); } };
 
@@ -33,7 +37,7 @@ export function floss() {
 
 // Toffee Trouble: sticky patches that slow you down until you splat them off.
 export function toffee() {
-  const { b, g } = open(194);
+  const { b, g } = open(222);
   g.flat(12); b.hint(9, 7, 12, 'toffee');
   g.toffee(6).flat(3); b.mints(13, 10.6, 5);      // x 21
   g.step(-3).flat(7); b.gunk(22.5, 9, 27);        // x 28, y 9 : too high from the toffee
@@ -55,9 +59,9 @@ export function toffee() {
   g.gap(6).step(2).flat(3); b.mints(145.8, 6, 5);        // x 151..154, y 9
   g.toffee(7).step(-2).toffee(5).step(-2).flat(5);    // x 171, y 5
   b.gunk(155, 9, 160); b.gunk(162, 7, 165); b.checkpoint(168, 5); b.coin(163.5, 3.2);
-  g.gap(6).step(6).flat(2).toffee(4).flat(13);
-  b.crust(178, 11, 184); b.life(24, 2.9); b.goalAt(191, 11);
-  return b.build({ id: 'toffee', name: 'Toffee Trouble', tooth: 'Lower central incisor', theme: 'incisor', blurb: 'Sticky toffee! Splat it off to get your jump back.', par: 80, spot: 13, mood: 'candy' });
+  g.gap(6).step(6).flat(2).toffee(4).flat(4);
+  b.crust(178, 11, 184); b.life(24, 2.9); arena(b, g, 'bull');
+  return b.build({ id: 'toffee', name: 'Toffee Trouble', tooth: 'Lower central incisor', theme: 'incisor', blurb: 'Sticky toffee, and a very cross bull at the end of it.', par: 105, spot: 13, mood: 'candy' });
 }
 
 // Gobstopper Run: a giant sweet rolls after you and doesn't stop.
@@ -90,7 +94,7 @@ export function gobstopper() {
 
 // Ice Lolly Slide: slippery frost and big downhill launches.
 export function frost() {
-  const { b, g } = open(224, 30, 9);
+  const { b, g } = open(244, 30, 9);
   g.flat(8); b.hint(5, 4, 14, 'frost'); let x = g.x;
   g.flat(6).down(2).flat(6); b.ice(x, 9, g.x - x); b.mints(10, 8, 12, 1, 0.17);    // x 24, y 11
   g.up(1).flat(4); b.gunk(26.4, 10, 29.5);                      // x 30, y 10
@@ -110,8 +114,8 @@ export function frost() {
   b.bug(150, 9.8, 155); b.bug(160, 9, 165); b.mints(147, 10.6, 4); b.mints(157, 10.6, 3); b.mints(167, 9.6, 3); b.heart(163, 7.4);
   b.rope(176.5, 3, 6, 0.85, 2.8); b.swing();
   g.gap(11).flat(4); b.checkpoint(184, 11); x = g.x; g.down(5).flat(3); b.ice(x, 11, 4); b.ice(x + 4, 13, 4); b.ice(x + 8, 15, 5); b.mints(187, 11, 9, 1, 0.5); // x 199, y 16
-  g.gap(8).step(-1).flat(17); b.arc(198, 14.4, 10, 2.6, 7); b.coin(203, 18.6); b.ledge(202, 20, 3); b.bubble(205.6, 18.4); b.life(58, 9.8); b.goalAt(217, 15);
-  return b.build({ id: 'frost', name: 'Ice Lolly Slide', tooth: 'Upper lateral incisor', theme: 'incisor', blurb: 'Slippery frost, steep slopes and enormous jumps.', par: 65, spot: 3, mood: 'frost' });
+  g.gap(8).step(-1).flat(4); b.arc(198, 14.4, 10, 2.6, 7); b.coin(203, 18.6); b.ledge(202, 20, 3); b.bubble(205.6, 18.4); b.life(58, 9.8); b.ice(219, 15, 8); arena(b, g, 'chill');
+  return b.build({ id: 'frost', name: 'Ice Lolly Slide', tooth: 'Upper lateral incisor', theme: 'incisor', blurb: 'Slippery frost, enormous jumps and a lolly with a grudge.', par: 90, spot: 3, mood: 'frost' });
 }
 
 // The Big Yawn: breath blows both ways. Wait for it, or ride it.
@@ -141,7 +145,7 @@ export function yawn() {
 
 // Wobbly Tooth: hardly anything under your feet keeps still.
 export function wobbly() {
-  const { b, g } = open(196, 24, 13);
+  const { b, g } = open(221, 24, 13);
   g.flat(12); b.hint(6, 8, 10, 'wobbly'); b.mints(7, 12, 5);                   // x 12
   b.mover(13, 13, 13, 9, 3, 3.6); b.mover(18, 9, 18, 13, 3, 3.6); b.mover(23, 13, 23, 9, 3, 3.6); b.mints(14.5, 8, 3, 5, 0);
   g.gap(15).step(-2).flat(7); b.gunk(28.4, 11, 33); b.checkpoint(29, 11);        // x 27..34, y 11
@@ -156,8 +160,8 @@ export function wobbly() {
   b.mover(131, 8, 131, 14, 3, 4); b.ledge(136, 14, 3); b.mover(141, 14, 141, 8, 3, 4); b.mints(137.5, 12.6, 1); b.coin(137.5, 17.6); b.bubble(135, 18.6); b.bubble(139.6, 17); b.mints(132.5, 9, 3, 0, 2);
   g.gap(16).flat(5); b.crust(147.4, 8, 150); b.checkpoint(147, 8);           // x 146..151, y 8
   b.crumble(152.5, 8, 2); b.mover(156, 9, 161, 6, 3, 4); b.crumble(165.5, 7, 2); b.mover(169, 8, 174, 10, 3, 4, 0.5); b.crumble(178.5, 10, 2); b.mints(153, 6.6, 9, 3, 0.3); b.bug(164, 3.8, 168);
-  g.gap(31).step(3).flat(18); b.gunk(184, 11, 188); b.life(31, 4.8); b.goalAt(193, 11);
-  return b.build({ id: 'wobbly', name: 'Wobbly Tooth', tooth: 'Upper central incisor', theme: 'incisor', blurb: 'This one is ready for the tooth fairy. Keep moving.', par: 80, spot: 5 });
+  g.gap(31).step(3).flat(5); b.life(31, 4.8); arena(b, g, 'gobbler');
+  return b.build({ id: 'wobbly', name: 'Wobbly Tooth', tooth: 'Upper central incisor', theme: 'incisor', blurb: 'Nothing keeps still, and something at the end is hungry.', par: 110, spot: 5 });
 }
 
 // Lights Out: bedtime, and the plaque has come out to play.

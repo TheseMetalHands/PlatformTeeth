@@ -81,7 +81,7 @@ export function search(L: Level, S0: SimState, gx: number, gy: number, done: (S:
       nodes++;
       const p = S.p, node: Node = { S, f: 0, from: n, m, g: n.g + 1 };
       if (done(S)) return { ok: true, S, moves: path(node), best: { x: p.x / T, y: p.y / T }, nodes };
-      const key = `${p.x >> 4},${p.y >> 4},${Math.round(p.vx / 150)},${Math.round(p.vy / 250)},${+p.canDash},${p.zip},${p.rope},${p.splat},${+p.canDouble},${+p.glide},${S.broken.join('')},${S.scrubbed.join('')},${S.bossHp},${Math.floor(S.t * 1.5) % 6}`;
+      const key = `${p.x >> 4},${p.y >> 4},${Math.round(p.vx / 150)},${Math.round(p.vy / 250)},${+p.canDash},${p.zip},${p.rope},${p.splat},${+p.canDouble},${+p.glide},${S.broken.join('')},${S.scrubbed.join('')},${S.bossHp},${S.bossOn ? `b${S.bossN % 2}${Math.floor(S.bossT * 2)}` : Math.floor(S.t * 1.5) % 6}`;
       const c = seen.get(key) ?? 0;
       if (c >= 1) continue;
       seen.set(key, c + 1);

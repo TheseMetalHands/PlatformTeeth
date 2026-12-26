@@ -1,7 +1,7 @@
 // The game rules. `step` advances a SimState by one fixed tick and has no knowledge of
 // drawing or sound; it reports what happened through `events`.
 import {
-  ACID, EMPTY, FROST, KING_CYCLE, Level, ONEWAY, QUEEN_CYCLE, SOLID, SPIKE, T, TARTAR, bossPos, chaseY, enemyPos, gustPower, isSlope, moverPos, queenDrops, ropeEnd, slopeHeight, sourShot,
+  ACID, BODY, CHILL, EMPTY, FROST, KING_CYCLE, Level, ONEWAY, QUEEN_CYCLE, SOLID, SPIKE, T, TARTAR, bossPos, bossShots, chaseY, enemyPos, gustPower, isSlope, moverPos, queenDrops, ropeEnd, slopeHeight, sourShot,
 } from './level';
 
 export const DT = 1 / 120;
@@ -43,7 +43,7 @@ export interface SimState {
   /** Toffee patches already splatted off. */
   scrubbed: Uint8Array;
   chaseOn: boolean; chaseX: number; chaseDone: boolean;
-  bossOn: boolean; bossHp: number; bossT: number; bossN: number; bossInv: number;
+  bossOn: boolean; bossHp: number; bossT: number; bossN: number; bossInv: number; /** Where the Big Chill is aiming. */ bossX: number;
   done: boolean;
 }
 
@@ -69,7 +69,7 @@ export function newState(L: Level, moves = 0): SimState {
     clean: new Uint8Array(L.tiles.length), cleanCount: 0,
     checkpoint: -1, faints: 0, sodaOn: false, sodaY: L.soda ? L.soda.startY : 1e9, sodaDone: false,
     scrubbed: new Uint8Array(L.toffees.length), chaseOn: false, chaseX: L.chase ? L.chase.start : 0, chaseDone: false,
-    bossOn: false, bossHp: L.boss ? L.boss.hp : 0, bossT: 0, bossN: 0, bossInv: 0, done: false,
+    bossOn: false, bossHp: L.boss ? L.boss.hp : 0, bossT: 0, bossN: 0, bossInv: 0, bossX: L.boss ? (L.boss.x + L.boss.x2) / 2 : 0, done: false,
   };
 }
 
@@ -111,6 +111,7 @@ export function step(L: Level, S: SimState, c: Controls, ev: Ev[]) {
     // --- Horizontal intent
     const want = p.lock > 0 ? 0 : c.x, coat = p.grounded ? coatUnder(L, S) : 0, sticky = coat > 0 && coat !== FROST;
     let wind = 0, lift = 0;
+    if (L.boss?.kind === 'gobbler' && S.bossOn && S.bossHp > 0) { const q = bossNow(L.boss, S); if (q.dizzy && S.bossInv <= 0) wind -= q.dir * 230; }   // the Gobbler breathes in
     for (const g of L.gusts) if (p.x > g.x && p.x < g.x + g.w && p.y > g.y && p.y - HEIGHT < g.y + g.h) { const k = gustPower(g, S.t); wind += g.fx * k; if (g.fy && k > 0.5) { lift = g.fy; for (let x = g.x + T / 4; x < g.x + g.w; x += T / 2) polish(L, S, ev, 0, x, g.y + g.h); } }   // stepping into a jet rinses the enamel it stands on
     if (p.dashT > 0) {
       p.dashT -= dt; p.vx = p.face * DASH; p.vy = 0;
@@ -203,7 +204,7 @@ function blobs(L: Level, S: SimState, c: Controls, ev: Ev[], tile: (x: number, y
       const e = L.enemies[i]; if (S.killed[i]) continue; const q = enemyPos(e, S.t), ey = e.kind === 'bug' ? q.y : q.y - 18; if (Math.abs(q.x - b.x) > 34 || Math.abs(ey - b.y) > 32) continue;
       if (e.kind === 'crust') ev.push({ k: 'ping', x: b.x, y: b.y }); else { S.killed[i] = 1; ev.push({ k: 'kill', i, x: q.x, y: ey }); } return false;
     }
-    if (L.boss && S.bossOn && S.bossHp > 0) { const q = bossPos(L.boss, S.bossN, S.bossT); if (Math.hypot(q.x - b.x, q.y - (L.boss.kind === 'king' ? 54 : 0) - b.y) < 62) { ev.push({ k: 'ping', x: b.x, y: b.y }); return false; } }
+    if (L.boss && S.bossOn && S.bossHp > 0) { const q = bossNow(L.boss, S), z = BODY[L.boss.kind]; if (z ? Math.abs(q.x - b.x) < z.w + 8 && b.y < q.y && b.y > q.y - z.h : Math.hypot(q.x - b.x, q.y - (L.boss.kind === 'king' ? 54 : 0) - b.y) < 62) { if (L.boss.kind === 'gobbler' && q.dizzy && S.bossInv <= 0) { hitBoss(L, S, ev); return false; } ev.push({ k: 'ping', x: b.x, y: b.y }); return false; } }
     return true;
   });
 }
@@ -223,13 +224,30 @@ function chase(L: Level, S: SimState, ev: Ev[]) {
   if (Math.hypot(S.chaseX - p.x, chaseY(q, S.chaseX) - (p.y - HEIGHT / 2)) < q.r + 8 || p.x < S.chaseX - q.r) die(S, ev);
 }
 
+const bossNow = (b: NonNullable<Level['boss']>, S: SimState) => bossPos(b, S.bossN, S.bossT, S.bossX);
+function hitBoss(L: Level, S: SimState, ev: Ev[]) {
+  const b = L.boss!, q = bossNow(b, S), z = BODY[b.kind]; S.bossHp--; S.bossInv = 1.3; ev.push({ k: S.bossHp > 0 ? 'bosshit' : 'bossdie', x: q.x, y: q.y - (z ? z.h / 2 : 40) });
+  if (z) S.bossT = Math.max(S.bossT, z.to - 0.3);   // one good hit wakes it up
+  if (gateOpen(S)) ev.push({ k: 'gate', x: L.goal.x, y: L.goal.y });
+}
+
 function boss(L: Level, S: SimState, c: Controls, ev: Ev[]) {
   const b = L.boss!, p = S.p; if (S.bossHp <= 0 || p.dead > 0) return;
   if (!S.bossOn) { if (p.x > b.x && p.x < b.x2 && p.y > b.y - T * 9 && p.y < b.y + T) { S.bossOn = true; S.bossInv = 0.6; ev.push({ k: 'boss', x: p.x, y: p.y }); } return; }
-  const was = bossPos(b, S.bossN, S.bossT); S.bossInv -= DT; S.bossT += DT * (1 + (b.hp - S.bossHp) * 0.18);
-  const len = b.kind === 'king' ? KING_CYCLE : QUEEN_CYCLE; if (S.bossT >= len) { S.bossT -= len; S.bossN++; }
-  const q = bossPos(b, S.bossN, S.bossT), my = p.y - HEIGHT / 2; if (was.air && !q.air) ev.push({ k: 'slam', x: q.x, y: q.y });
-  const hit = () => { S.bossHp--; S.bossInv = 1.3; p.vy = -820; p.splat = 0; p.dashT = 0; p.cut = false; p.canDash = p.canDouble = true; p.grounded = false; ev.push({ k: S.bossHp > 0 ? 'bosshit' : 'bossdie', x: q.x, y: q.y - 40 }); if (gateOpen(S)) ev.push({ k: 'gate', x: L.goal.x, y: L.goal.y }); };
+  const was = bossNow(b, S), z = BODY[b.kind]; S.bossInv -= DT; S.bossT += DT * (1 + (b.hp - S.bossHp) * 0.18);
+  const len = z ? z.cycle : b.kind === 'king' ? KING_CYCLE : QUEEN_CYCLE; if (S.bossT >= len) { S.bossT -= len; S.bossN++; }
+  if (b.kind === 'chill' && S.bossT < CHILL.hover) S.bossX = Math.max(b.x + 60, Math.min(b.x2 - 60, S.bossX + Math.max(-300 * DT, Math.min(300 * DT, p.x - S.bossX))));
+  const q = bossNow(b, S), my = p.y - HEIGHT / 2; if (was.air && !q.air) ev.push({ k: 'slam', x: b.kind === 'bull' ? q.x + q.dir * 60 : q.x, y: q.y });
+  const hit = () => { p.vy = -820; p.splat = 0; p.dashT = 0; p.cut = false; p.canDash = p.canDouble = true; p.grounded = false; hitBoss(L, S, ev); };
+  if (z) {
+    for (const d of bossShots(b, S.bossN, S.bossT, S.bossX, b.hp - S.bossHp)) if (p.dashT <= 0 && Math.hypot(d.x - p.x, d.y - my) < d.r + 13) hurt(S, ev, Math.sign(p.x - d.x) || 1);
+    if (Math.abs(q.x - p.x) > z.w + HALF_W - 5 || p.y < q.y - z.h || p.y - HEIGHT > q.y || S.bossInv > 0) return;
+    const above = p.vy > 0 && p.y < q.y - z.h + 36;
+    if (q.dizzy && (above || p.splat === 2 || p.dashT > 0)) hit();
+    else if (above) { p.vy = c.jump ? -780 : -600; p.splat = 0; p.cut = false; p.canDash = p.canDouble = true; ev.push({ k: 'bounce', x: p.x, y: p.y }); }
+    else if (!q.dizzy || b.kind === 'gobbler') hurt(S, ev, Math.sign(p.x - q.x) || 1);
+    return;
+  }
   if (b.kind === 'queen') {
     for (const d of queenDrops(b, S.bossT)) if (p.dashT <= 0 && Math.hypot(d.x - p.x, d.y - my) < 32) hurt(S, ev, Math.sign(p.x - d.x) || 1);
     if (Math.abs(q.x - p.x) > 58 || Math.abs(q.y - my) > 56 || S.bossInv > 0) return;
@@ -557,7 +575,7 @@ function die(S: SimState, ev: Ev[], already = false) {
 function respawn(L: Level, S: SimState, ev: Ev[]) {
   const p = S.p, at = S.checkpoint >= 0 ? L.checkpoints[S.checkpoint] : L.start;
   if (p.hp <= 0) { p.hp = MAX_HP; S.faints++; S.killed.fill(0); if (L.boss && S.bossHp > 0) S.bossHp = L.boss.hp; }
-  S.blobs = []; S.bossOn = false; S.bossT = S.bossN = 0;
+  S.blobs = []; S.bossOn = false; S.bossT = S.bossN = 0; if (L.boss) S.bossX = (L.boss.x + L.boss.x2) / 2;
   Object.assign(p, { x: at.x, y: at.y, vx: 0, vy: 0, dead: 0, inv: 1.2, grounded: true, canDash: true, canDouble: true, glide: false, wall: 0, lock: 0, mover: -1, coyote: 0, jbuf: 0 });
   if (L.soda && S.sodaOn) S.sodaY = Math.max(S.sodaY, Math.min(L.soda.startY, at.y + T * 7));
   if (L.chase && S.chaseOn) { S.chaseX = Math.min(S.chaseX, at.x - T * 11); if (at.x < L.chase.trigger) { S.chaseOn = false; S.chaseX = L.chase.start; } }

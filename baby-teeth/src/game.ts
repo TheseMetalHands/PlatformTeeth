@@ -1,5 +1,5 @@
 // One play-through of a level: runs the sim, turns its events into feel, and draws the world.
-import { Level, T } from './level';
+import { BODY, Boss, Level, T } from './level';
 import { Controls, DT, Ev, HEIGHT, MAX_HP, SimState, gateOpen, newState, step } from './sim';
 import { MINTS_PER_LIFE, UNLOCKS, save, store } from './save';
 import { Sound } from './audio';
@@ -13,6 +13,10 @@ import { CREAM, FONT, GOLD, HINTS, MINT, label, panel, rich, star } from './rend
 export const VIEW_H = 720;
 export const POLISH_GOAL = 0.7;
 
+const BOSS: Record<Boss['kind'], [string, string[]]> = {
+  king: ['King Tartar', ['#b98352', '#6d4030', '#ffcf3a']], queen: ['The Sugar Queen', ['#ff5fae', '#ffc4e2', '#fff', '#ffcf3a']], bull: ['The Toffee Bull', ['#a8571c', '#e09a4a', '#6a3010', '#ee1a29']],
+  chill: ['The Big Chill', ['#8fe4ff', '#ffffff', '#ff7ab8', '#ffd24a']], gobbler: ['The Gumball Gobbler', ['#ee1a29', '#ffc21f', '#12b5aa', '#8a4dff', '#fff']],
+};
 export class Game {
   S: SimState; rig = new HeroRig(); fx = new Fx();
   private acc = 0; private freeze = 0; private px = 0; private py = 0;
@@ -125,7 +129,7 @@ export class Game {
       case 'boss': fx.shake = 14; sound.fx('roar'); sound.play('boss'); input.rumble(0.7, 500); break;
       case 'slam': fx.shake = 17; fx.ring(e.x, e.y, 200, '#ffd9a0', 0.4); fx.puff(e.x, e.y, 16); sound.fx('splat'); input.rumble(0.8, 160); break;
       case 'bosshit': case 'bossdie': {
-        const last = e.k === 'bossdie', col = this.L.boss!.kind === 'king' ? ['#b98352', '#6d4030', '#ffcf3a'] : ['#ff5fae', '#ffc4e2', '#fff', '#ffcf3a'];
+        const last = e.k === 'bossdie', col = BOSS[this.L.boss!.kind][1];
         fx.burst(e.x, e.y, last ? 90 : 28, col, last ? 700 : 420, 260, last ? 14 : 9); fx.ring(e.x, e.y, last ? 320 : 150, '#fff', last ? 0.7 : 0.35); fx.shake = last ? 26 : 15; this.freeze = last ? 0.22 : 0.09; rig.squash(6); sound.fx(last ? 'break' : 'kill'); if (last) { sound.fx('fill'); sound.play(this.L.tune ?? this.L.theme); } input.rumble(1, last ? 600 : 180); break;
       }
       case 'gate': fx.text(this.S.p.x, this.S.p.y - 140, 'The golden brush is free!', '#ffe88a'); sound.fx('gate'); break;
@@ -137,7 +141,7 @@ export class Game {
   private target() {
     const p = this.S.p, L = this.L, clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v))), sky = T * 7;   // the camera may rise above the level so high spots stay near the middle
     const b = L.boss, arena = b && this.S.bossOn && this.S.bossHp > 0 ? clamp((b.x + b.x2) / 2 - this.w / 2, L.w * T, this.w) : null;   // keep the whole fight in view
-    return { x: arena ?? clamp(p.x + this.cam.look - this.w / 2, L.w * T, this.w), y: clamp(p.y - VIEW_H * (L.theme === 'canine' ? 0.62 : 0.58) + sky, L.h * T + sky, VIEW_H) - sky };
+    return { x: arena ?? clamp(p.x + this.cam.look - this.w / 2, L.w * T, this.w), y: arena !== null && BODY[b!.kind] ? b!.y - VIEW_H * 0.77 : clamp(p.y - VIEW_H * (L.theme === 'canine' ? 0.62 : 0.58) + sky, L.h * T + sky, VIEW_H) - sky };
   }
   private snapCam() { const q = this.target(); this.cam.x = q.x; this.cam.y = q.y; }
   private moveCam(dt: number) {
@@ -187,7 +191,7 @@ export class Game {
       const q = left.length ? left.reduce((a, b) => (Math.hypot(a.x - S.p.x, a.y - S.p.y) < Math.hypot(b.x - S.p.x, b.y - S.p.y) ? a : b)) : L.goal; arrow(q, gateOpen(S) ? GOLD : '#d08bff', 112);
     }
     if (L.boss && S.bossOn && S.bossHp > 0) {
-      const bw2 = 420, x = w / 2 - bw2 / 2; label(g, L.boss.kind === 'king' ? 'King Tartar' : 'The Sugar Queen', w / 2, 104, 24, CREAM); g.fillStyle = 'rgba(20,2,14,.6)'; g.beginPath(); g.roundRect(x - 4, 120, bw2 + 8, 24, 12); g.fill();
+      const bw2 = 420, x = w / 2 - bw2 / 2; label(g, BOSS[L.boss.kind][0], w / 2, 104, 24, CREAM); g.fillStyle = 'rgba(20,2,14,.6)'; g.beginPath(); g.roundRect(x - 4, 120, bw2 + 8, 24, 12); g.fill();
       for (let i = 0; i < L.boss.hp; i++) { const s = bw2 / L.boss.hp; if (i >= S.bossHp) continue; const f = g.createLinearGradient(0, 124, 0, 140); f.addColorStop(0, '#ffd36b'); f.addColorStop(1, '#e8482c'); g.fillStyle = f; g.beginPath(); g.roundRect(x + i * s + 2, 124, s - 4, 16, 8); g.fill(); }
     }
     if (this.grimeAt && !S.done) arrow(this.grimeAt, '#f0d050', 84);
