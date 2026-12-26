@@ -45,7 +45,7 @@ export class Props {
       full.add(mesh(ball, fill, [0, 0.02, 0], [1.6, 0.4, 1.6]), mesh(ball, fill, [0, 0.32, 0], [1.0, 0.4, 1.0]), mesh(ball, fill, [0, 0.66, 0], [0.46, 0.4, 0.46])); g.add(open, full); const light = new THREE.PointLight(0xa040ff, 30, 13, 1.7); light.position.y = 2.2; g.add(light); put(g, c.x, c.y, c.z); this.cores.push({ open, full, light });
     }
     const q = L.goal; this.goal = goldBrush(k); put(this.goal, q.x, q.y, q.z); this.goal.scale.setScalar(1.25); const cm = film(0xb57bff); this.films.push(cm); this.cage = mesh(new THREE.SphereGeometry(1.9, 40, 28), cm, [q.x, q.y + 1.5, q.z], 1, false); root.add(this.cage); this.rays = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), raysMaterial()); this.rays.position.set(q.x, q.y + 1.6, q.z); this.rays.frustumCulled = false; root.add(this.rays);
-    const drop = sugar(0xc6ee2b); for (let i = 0; i < 6; i++) { const s = mesh(new THREE.IcosahedronGeometry(0.28, 1), drop), r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.7, depthWrite: false })); r.rotation.x = -Math.PI / 2; s.visible = r.visible = false; this.shots.push(s); this.marks.push(r); root.add(s, r); }
+    const drop = sugar(L.boss ? 0xb8662a : 0xc6ee2b); for (let i = 0; i < 6; i++) { const s = mesh(new THREE.IcosahedronGeometry(0.28, 1), drop), r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 32), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.7, depthWrite: false })); r.rotation.x = -Math.PI / 2; s.visible = r.visible = false; this.shots.push(s); this.marks.push(r); root.add(s, r); }
   }
 
   update(S: State, t: number, dt: number, brushHit: number[], hx: number, hy: number, hz: number) {

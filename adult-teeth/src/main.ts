@@ -115,8 +115,8 @@ function pause() {
 }
 let pausedAt = -1, relook = false;
 function resume() { if (t - pausedAt < 0.3) return; scene = 'play'; sound.levels(); if (relook) input.lock(); relook = false; }
-function results() {
-  const G = game!, full = G.full; G.draw(g, false); shade(0.42); panel(g, W / 2 - 310, 58, 620, 604, 42, 0.86); label(g, full ? 'Perfect shine!' : 'Squeaky clean!', W / 2, 116, 50, MINT);
+function results(dt: number) {
+  const G = game!; G.finished += dt; const full = G.full; G.draw(g, false); shade(0.42); panel(g, W / 2 - 310, 58, 620, 604, 42, 0.86); label(g, full ? 'Perfect shine!' : 'Squeaky clean!', W / 2, 116, 50, MINT);
   const since = G.finished - 1.5, rows: [string, boolean, string][] = [['Reached the golden brush', true, clock(G.S.t) + (newBest ? '   New best!' : '')], [`Polished ${POLISH_GOAL * 100}% of the tooth`, G.polish >= POLISH_GOAL, `${Math.floor(G.polish * 100)}%`], ['Found 3 fairy coins', G.coins.every(Boolean), `${G.coins.filter(Boolean).length} of 3`], ['Polished every last bit', full, full ? '100%' : `${Math.max(1, Math.ceil((1 - G.polish) * 100))}% still to go`]];
   rows.forEach(([s, ok, v], i) => {
     const y = 190 + i * 66, k = Math.max(0, Math.min(1, (since - i * 0.3) * 4)), r = 21 * (ok ? 1 + Math.sin(k * Math.PI) * 0.5 : 1); if (i < 3) star(g, W / 2 - 246, y, r, ok && k > 0); else pic(icons.gem, W / 2 - 246, y, 60 * (ok ? r / 21 : 1), ok && k > 0);
@@ -138,7 +138,7 @@ function render(dt: number) {
     input.playing = true; const c = input.controls(dt); game!.update(dt, wipeTo ? { ...c, x: 0, y: 0, jump: false, jumpP: false, dashP: false, splatP: false } : c); game!.draw(g);
     if (input.pressed('pause') && !game!.S.done && !wipeTo) { scene = 'pause'; item = 0; sound.levels(true); sound.fx('select'); relook = input.looking; input.release(); } if (game!.finished > 1.5) finish();
   } else if (scene === 'pause') pause();
-  else results();
+  else results(dt);
   if (mouse.click && !wipeTo) buttons.find(hit)?.go();
   if (wipe > 0) toothpasteWipe(dt);
   g.restore();

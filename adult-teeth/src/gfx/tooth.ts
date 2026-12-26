@@ -22,18 +22,22 @@ export function buildTooth(L: Level) {
 
 /** Plaque: a lumpy film over the enamel that dissolves with a minty fringe wherever Squirt treads. */
 export class Plaque {
-  mesh: THREE.Mesh; private clean: THREE.BufferAttribute; private slot: Int32Array; private live = new Map<number, number>();
+  mesh: THREE.Mesh; private clean: THREE.BufferAttribute; private slot: Int32Array; private fringe = new Map<number, number[]>(); private live = new Map<number, number>();
   constructor(L: Level) {
     const M = L.mesh, slot = this.slot = new Int32Array(M.grime.length).fill(-1), pos: number[] = [], nor: number[] = [], amt: number[] = [], idx: number[] = []; const put = (i: number) => { if (slot[i] < 0) { slot[i] = amt.length; amt.push(M.grime[i]); pos.push(M.pos[i * 3], M.pos[i * 3 + 1], M.pos[i * 3 + 2]); nor.push(M.nor[i * 3], M.nor[i * 3 + 1], M.nor[i * 3 + 2]); } return slot[i]; };
     for (let q = 0; q < M.idx.length; q += 3) { const [a, b, c] = [M.idx[q], M.idx[q + 1], M.idx[q + 2]]; if (M.grime[a] > 0 || M.grime[b] > 0 || M.grime[c] > 0) idx.push(put(a), put(b), put(c)); }
+    // The thin fringe round a patch isn't scored, so each of its vertices goes when the nearest scored one does.
+    const near: number[][] = amt.map(() => []), owner = new Int32Array(amt.length).fill(-1); for (let q = 0; q < idx.length; q += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { near[idx[q + a]].push(idx[q + b]); near[idx[q + b]].push(idx[q + a]); }
+    let edge: number[] = []; for (const i of M.spots) { const v = slot[i]; if (v >= 0) { owner[v] = v; edge.push(v); } } while (edge.length) { const more: number[] = []; for (const v of edge) for (const w of near[v]) if (owner[w] < 0) { owner[w] = owner[v]; more.push(w); } edge = more; }
+    owner.forEach((o, v) => { if (o < 0) amt[v] = 0; else if (o !== v) { const l = this.fringe.get(o); if (l) l.push(v); else this.fringe.set(o, [v]); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aG', new THREE.Float32BufferAttribute(amt, 1)); this.clean = new THREE.BufferAttribute(new Float32Array(amt.length), 1); this.clean.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aC', this.clean); g.setIndex(idx);
     this.mesh = new THREE.Mesh(g, dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.25 }), {
       vHead: 'attribute float aG, aC; varying float vG, vC;', vert: 'vG=aG; vC=aC; transformed+=normal*((.05+.16*vn(position*1.7))*smoothstep(0.,.6,aG)-.03)*(1.-aC*.7);', fHead: 'varying float vG, vC; float wash(){ return smoothstep(.30,.72,vC+(vn(vWp*4.3)-.5)*.55*step(.01,vC)*step(vC,.99)); }',
-      color: `float w=wash(), e=vG+(fbm(vWp*2.3)-.5)*.5; if(e<.26||w>.97) discard; float n=fbm(vWp*2.6); vec3 dirt=mix(vec3(.36,.26,.035),vec3(.82,.63,.13),smoothstep(.25,.72,n)); dirt=mix(dirt,vec3(.48,.50,.10),smoothstep(.5,.8,vn(vWp*1.2+4.))*.5); dirt*=mix(.62,1.,smoothstep(.26,.6,e)); diffuseColor.rgb=mix(dirt,vec3(.80,1.,.98),w);`,
-      rough: 'roughnessFactor=.26+.28*vn(vWp*6.);', bump: '(fbm(vWp*4.2)*.11+vn(vWp*14.)*.010)*NEAR_BY', glow: 'float w=wash(); totalEmissiveRadiance+=w*vec3(.25,1.2,1.1)+vec3(.30,.20,.02)*(.10+.3*pow(1.-ndv,2.));',
+      color: `float w=wash(), e=vG+(fbm(vWp*2.3)-.5)*.5; if(e<.26||w>.5) discard; float n=fbm(vWp*2.6); vec3 dirt=mix(vec3(.36,.26,.035),vec3(.82,.63,.13),smoothstep(.25,.72,n)); dirt=mix(dirt,vec3(.48,.50,.10),smoothstep(.5,.8,vn(vWp*1.2+4.))*.5); dirt*=mix(.62,1.,smoothstep(.26,.6,e)); diffuseColor.rgb=mix(dirt,vec3(.86,.98,.94),smoothstep(.12,.5,w)*.85);`,
+      rough: 'roughnessFactor=.26+.28*vn(vWp*6.);', bump: '(fbm(vWp*4.2)*.11+vn(vWp*14.)*.010)*NEAR_BY', glow: 'float w=wash(); totalEmissiveRadiance+=smoothstep(.2,.5,w)*vec3(.05,.22,.20)+vec3(.30,.20,.02)*(.10+.3*pow(1.-ndv,2.));',
     })); this.mesh.receiveShadow = true;
   }
-  wipe(ids: number[]) { for (const i of ids) if (this.slot[i] >= 0) this.live.set(this.slot[i], 0); }
+  wipe(ids: number[]) { for (const i of ids) { const v = this.slot[i]; if (v < 0) continue; this.live.set(v, 0); for (const w of this.fringe.get(v) ?? []) this.live.set(w, 0); } }
   update(dt: number) { if (!this.live.size) return; const a = this.clean.array as Float32Array; for (const [i, v] of this.live) { const n = Math.min(1, v + dt * 3.4); a[i] = n; if (n >= 1) this.live.delete(i); else this.live.set(i, n); } this.clean.needsUpdate = true; }
 }
 

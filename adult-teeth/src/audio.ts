@@ -5,7 +5,9 @@ const N = (n: number) => 440 * 2 ** ((n - 69) / 12);
 interface Song { bpm: number; chords: number[][]; lead: (number | null)[]; swing: number; }
 // Lead entries are scale steps above the chord root, one per eighth note over four bars.
 const _ = null;
-const SONGS: Record<Theme | 'menu', Song> = {
+const SONGS: Record<Theme | 'menu' | 'boss', Song> = {
+  boss: { bpm: 144, swing: 0, chords: [[50, 53, 57], [51, 55, 58], [50, 53, 57], [49, 52, 57]],
+    lead: [12, _, 12, 13, _, 12, 8, _, 12, _, 15, _, 13, 12, _, 8, 12, _, 12, 13, _, 15, 19, _, 18, _, 15, 13, 12, _, 11, _] },
   menu: { bpm: 92, swing: 0.18, chords: [[60, 64, 67], [65, 69, 72], [57, 60, 64], [67, 71, 74]],
     lead: [12, _, _, 7, _, 4, 7, _, 12, _, 16, _, 12, _, 7, _, 12, _, _, 7, _, 3, 7, _, 14, _, 11, _, 7, _, 4, _] },
   incisor: { bpm: 146, swing: 0.06, chords: [[64, 68, 71], [61, 64, 68], [69, 73, 76], [59, 63, 66]],
@@ -21,7 +23,7 @@ const SONGS: Record<Theme | 'menu', Song> = {
 export class Sound {
   private ctx: AudioContext | null = null;
   private sfx!: GainNode; private music!: GainNode; private noiseBuf!: AudioBuffer;
-  private song: Theme | 'menu' | null = null; private wanted: Theme | 'menu' | null = null;
+  private song: Theme | 'menu' | 'boss' | null = null; private wanted: Theme | 'menu' | 'boss' | null = null;
   private stepAt = 0; private stepN = 0;
   musicOn = true; sfxOn = true;
   private lastMint = 0; private mintRun = 0;
@@ -44,7 +46,7 @@ export class Sound {
     this.sfx.gain.value = this.sfxOn ? 0.5 : 0;
     this.music.gain.setTargetAtTime(this.musicOn ? (duck ? 0.09 : 0.24) : 0, this.ctx.currentTime, 0.1);
   }
-  play(song: Theme | 'menu') {
+  play(song: Theme | 'menu' | 'boss') {
     this.wanted = song;
     if (!this.ctx || this.song === song) return;
     this.song = song; this.stepN = 0; this.stepAt = this.ctx.currentTime + 0.08;
@@ -126,6 +128,11 @@ export class Sound {
       case 'clang': S(900, 640, 0.16, 'square', 0.12); Z(0.06, 2400, 0.4); break;
       case 'spit': S(520, 260, 0.12, 'triangle', 0.3); break;
       case 'rev': S(90, 240, 0.6, 'sawtooth', 0.14); Z(0.5, 300, 0.25, 900); break;
+      case 'roar': S(70, 190, 0.9, 'sawtooth', 0.4); S(105, 60, 1.1, 'square', 0.16, 0.2); Z(1, 260, 0.5, 700); break;
+      case 'thud': S(130, 32, 0.4, 'sine', 1); Z(0.35, 380, 0.7, 120); break;
+      case 'stun': S(240, 60, 0.3, 'square', 0.3); Z(0.3, 900, 0.7, 200); [0, 1, 2, 3].forEach(i => S(1100 + i % 2 * 260, 1200, 0.12, 'sine', 0.16, 0.25 + i * 0.13)); break;
+      case 'bosshit': S(190, 40, 0.4, 'square', 0.35); Z(0.3, 700, 0.8, 160); S(300, 1300, 0.35, 'triangle', 0.3, 0.05); break;
+      case 'bossdie': S(260, 30, 1.2, 'sawtooth', 0.4); Z(1.1, 900, 0.8, 90); [60, 67, 72, 76, 84].forEach((n, i) => S(N(n), N(n), 0.5, 'triangle', 0.36, 0.5 + i * 0.1)); break;
       case 'move': S(620, 720, 0.05, 'sine', 0.25); break;
       case 'select': S(520, 1040, 0.13, 'triangle', 0.4); break;
     }

@@ -7,7 +7,7 @@ export function premolar() {
   f.drum(0, 0, -16, 0, 36, 33, 1.2, { sz: 0.82 }); f.spire(A, 0, -4, 25, ra, 13, 0.95, { k: 2 }); f.spire(B, 0, -4, 31, rb, 13, 0.95, { k: 2 });
   f.drum(A, 0, 20, 25.4, 3.2, 3.6, 0.6, { k: 1 }); f.drum(B, 0, 26, 31.4, 3.2, 3.8, 0.6, { k: 1 });
   // The groove, scooped out and left with stepping stones
-  f.tube([0, 0.6, 32], [0, 0.6, -32], 5.4, 5.4, { carve: true, k: 1 }); f.box([0, -1.6, 21.5], [6.5, 2.2, 4.4], 0.8, 0, { k: 1 }); f.box([0, -1.6, -20.5], [6.5, 2.4, 4.6], 0.8, 0, { k: 1 }); f.drum(-1.8, 12.4, -8, 0.5, 2.6, 1.9); f.drum(1.8, 0, -8, 0.9, 3, 2.3);
+  f.tube([0, 0.6, 32], [0, 0.6, -32], 5.4, 5.4, { carve: true, k: 1 }); f.box([0, -2.4, 22.95], [6.5, 3, 5.85], 0.8, 0, { k: 1 }); f.box([0, -2.3, -22.35], [6.5, 3.1, 6.45], 0.8, 0, { k: 1 }); f.drum(-1.8, 12.4, -8, 0.5, 2.6, 1.9); f.drum(1.8, 0, -8, 0.9, 3, 2.3);
   const shelf = (ax: number, r: (y: number) => number, d0: number, d1: number, y0: number, y1: number, w = 1.9) => { const n = Math.max(1, Math.ceil(Math.abs(d1 - d0) / 11)), pts = []; for (let i = 0; i <= n; i++) { const t = i / n, y = y0 + (y1 - y0) * t, q = at(ax, r, d0 + (d1 - d0) * t, y, w * 0.75); pts.push({ x: q[0], y, z: q[2], w }); } f.road(pts, 1.5, 0.45, 0, { k: 0.8 }); };
   // Peak A, first visit: from the north side round the west and up to the floss
   shelf(A, ra, 62, 150, 6.4, 8.6); shelf(A, ra, 172, 240, 10, 12); shelf(A, ra, 300, 366, 13.6, 15);
@@ -17,7 +17,7 @@ export function premolar() {
   shelf(A, ra, -34, 30, 19, 19, 2.1); shelf(B, rb, 160, 216, 27, 27, 1.9);
 
   b.start(0, 0.6, 22.5, NORTH).hint(0, 0.6, 22, 6, 'river'); b.plaque(0, 0.6, 20.4, 2.6).plaque(-14, 0, 19, 3).plaque(14, 0, 19, 3).plaque(-1.8, 0.5, 12.4, 1.7).plaque(1.8, 0.9, 0, 2).plaque(0, 0.8, -20, 2.8).plaque(-13, 0, -19, 3).plaque(14, 0, -19, 3);
-  b.pool(0, -1.4, 0, 5.4, 31); b.mints([-1.8, 1.4, 12.4], [1.8, 1.8, 0], 3, true, 1.2); b.mover([-2.4, 0.9, -8.6], [2.4, 0.9, -8.6], 1.7, 1.6, 4); b.crumble(0, 0.9, -13.4, 1.2, 1.1); b.foe('bug', [-2, 2.6, 6.5], [3, 2.6, 6.5]);
+  b.pool(0, -1.4, 0.4, 5.4, 21); b.mints([-1.8, 1.4, 12.4], [1.8, 1.8, 0], 3, true, 1.2); b.mover([-2.4, 0.9, -8.6], [2.4, 0.9, -8.6], 1.7, 1.6, 4); b.crumble(0, 0.9, -13.4, 1.2, 1.1); b.foe('bug', [-2, 2.6, 6.5], [3, 2.6, 6.5]);
   b.foe('gunk', [-17, 0, 19], [-11, 0, 19.6]).foe('bean', [15, 0, 19.4]).foe('crust', [11, 0, -20], [16, 0, -18.4], 1.7).foe('gunk', [-11, 0, -19.4], [-16, 0, -18.6]); b.mints([-7, 0, 20.5], [-13, 0, 19.6], 3).mints([8, 0, 20.5], [14, 0, 19.6], 3).coin(26, 0, 17.6);
   b.cup(3, 0.8, -21).brush(-12.6, 0, -16.4, 22.5).hint(-5, 0.8, -19, 6, 'peaks'); b.mints([-12.6, 3, -16.4], [-12.6, 7.6, -15], 4, true);
   const pa = (d: number, y: number, o = 1.5) => at(A, ra, d, y, o), pb = (d: number, y: number, o = 1.5) => at(B, rb, d, y, o);

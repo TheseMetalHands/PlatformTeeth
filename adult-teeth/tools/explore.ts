@@ -14,7 +14,7 @@ function chase(L: Level, nodes: Node[]) {
 }
 
 export function explore(L: Level, max = 6000) {
-  const S = newState(L); S.killed.fill(1); const nodes: Node[] = [], seen = new Map<string, number>(), queue: number[] = [], taken = new Set<number>(), filled = new Set<number>(); let cur = -1, goal = false, goalNode = -1;
+  const S = newState(L); S.killed.fill(1); if (S.boss) { S.boss.hp = 0; S.boss.mood = 'gone'; } const nodes: Node[] = [], seen = new Map<string, number>(), queue: number[] = [], taken = new Set<number>(), filled = new Set<number>(); let cur = -1, goal = false, goalNode = -1;
   const add = (x: number, y: number, z: number, t: number) => { const k = key(x, y, z), o = seen.get(k); if (o !== undefined) return o; seen.set(k, nodes.length); nodes.push({ x, y, z, t, moving: S.p.mover >= 0, out: new Set(), from: cur }); queue.push(nodes.length - 1); return nodes.length - 1; };
   add(L.start.x, L.start.y, L.start.z, 0); const flood = L.flood; (L as { flood: unknown }).flood = null;
   const none = { jump: false, jumpP: false, dashP: false, splatP: false };

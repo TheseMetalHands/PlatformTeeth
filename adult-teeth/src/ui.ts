@@ -78,5 +78,6 @@ export const HINTS: Record<string, string> = {
   crumble: 'Biscuits crumble. Keep moving!', brush: 'Hop on the brush to bounce.', zip: 'Jump up to the floss to ride it. {jump} to let go.', sour: 'Lemons spit where you stand. Do not stand still!', rush: 'Clear run ahead. {dash} through the lot!',
   orbit: 'Run right round the fang. {turn} turns the view.', climb: 'The way up starts here.', wall: 'Paste is sticky! {jump} from wall to wall.', spiral: 'Jump for the floss and ride it round.', coffee: 'Coffee rises when you climb on. Do not stop!',
   river: 'Never swim in coffee. Cross it stone by stone.', peaks: 'Two peaks to climb. The brush gets you started.', glide: 'Bounce over on the bubbles. {jump} again to glide.',
+  roast: 'Something big is grumbling in there. Hop across when you are ready.', stun: 'Trick it into a stump, then jump and {splat} on it!',
   cavities: 'Three cavities need filling. The arrow shows the nearest.', well: 'Go down the stair, then {splat} through the tartar.', tunnel: 'A tunnel! Follow it under the tooth.', lake: 'Cross the lake, then {splat} on the cavity.',
 };

@@ -1,7 +1,7 @@
 // Squirt in 3D, free to face any way: a swirl of striped paste with a face, feet and a cape.
 import * as THREE from 'three';
 import type { Player } from '../sim';
-import { dress, gloss, ink } from './materials';
+import { dress, gloss, gold, ink } from './materials';
 
 const ball = new THREE.SphereGeometry(1, 28, 20);
 const part = (m: THREE.Material, x: number, y: number, z: number, sx: number, sy = sx, sz = sx) => { const o = new THREE.Mesh(ball, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); return o; };
@@ -15,11 +15,13 @@ function dollop() {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-const ROWS = 6, COLS = 7;
+const ROWS = 9, COLS = 13;
+/** Half width of the dollop at a height, for draping the cape over it. */
+const girth = (y: number) => { const t = Math.max(0, Math.min(1, (y - 0.02) / 1.12)); return 0.4 * Math.sqrt(Math.max(0, 1 - ((t - 0.27) / (t < 0.27 ? 0.3 : 0.78)) ** 2)); };
 
 export class Hero {
   root = new THREE.Group(); private tilt = new THREE.Group(); private body = new THREE.Group(); private bend = { value: new THREE.Vector2() };
-  private feet: THREE.Mesh[] = []; private eyes: THREE.Group[] = []; private smile: THREE.Mesh; private gasp: THREE.Mesh; private arms = new THREE.Group(); private cape: THREE.Mesh; private chain = Array.from({ length: ROWS }, () => new THREE.Vector3());
+  private feet: THREE.Mesh[] = []; private eyes: THREE.Group[] = []; private smile: THREE.Mesh; private gasp: THREE.Mesh; private arms = new THREE.Group(); private cape: THREE.Mesh; private clasps = [0, 1].map(() => new THREE.Mesh(new THREE.SphereGeometry(0.052, 18, 12), gold())); private chain = Array.from({ length: ROWS }, () => new THREE.Vector3());
   private sq = 0; private sqV = 0; private tip = new THREE.Vector2(); private tipV = new THREE.Vector2(); private run = 0; private blink = 2; private last = new THREE.Vector3(1e6, 0, 0); private lean = 0; private spread = 0; private scale = 1;
 
   constructor() {
@@ -39,11 +41,12 @@ export class Hero {
     const white2 = gloss(0xffffff, 0.3), teal = gloss(0x0fa79d, 0.28);
     for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.36, 6, 14), white2); a.position.set(s * 0.2, 0.86, 0.06); a.rotation.z = s * 0.3; a.castShadow = true; this.arms.add(a); const f = part(teal, s * 0.17, 0.07, 0.05, 0.13, 0.095, 0.2); f.castShadow = true; this.feet.push(f); this.tilt.add(f); }
     this.body.add(this.arms); this.tilt.add(this.body); this.root.add(this.tilt);
-    this.cape = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, COLS - 1, ROWS - 1), dress(new THREE.MeshPhysicalMaterial({ color: 0xe0202c, roughness: 0.55, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color(0xff9a8a), side: THREE.DoubleSide }), { bump: 'vn(vOp*90.)*.002', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*.12;' }));
+    this.cape = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, COLS - 1, ROWS - 1), dress(new THREE.MeshPhysicalMaterial({ color: 0xe0202c, roughness: 0.55, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color(0xff9a8a), side: THREE.DoubleSide }), { bump: 'vn(vOp*70.)*.0005', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*.12;' }));
     this.cape.castShadow = true; this.cape.frustumCulled = false;
   }
+  hide() { this.root.visible = this.cape.visible = false; }
   /** The cape lives in world space, so it is added beside the hero. */
-  addTo(s: THREE.Object3D) { s.add(this.root, this.cape); }
+  addTo(s: THREE.Object3D) { for (const m of this.clasps) this.cape.add(m); s.add(this.root, this.cape); }
   squash(v: number) { this.sqV += v; }
   size(s: number) { this.scale = s; this.root.scale.setScalar(s); }
 
@@ -61,15 +64,24 @@ export class Hero {
     const open = dash || p.splat === 2 || (p.vy > 6 && !p.grounded) || hurt; this.smile.visible = !open; this.gasp.visible = open; this.arms.visible = riding || p.gliding;
 
     // Cape: a chain of points trailing from the shoulders, or held out flat for a glide
-    const S = this.scale, at = new THREE.Vector3(x - sn * 0.3 * S, y + 0.66 * (1 + this.sq) * S, z - cs * 0.3 * S), seg = 0.15 * S; if (this.last.distanceTo(at) > 3) chain.forEach((c, i) => c.set(at.x - sn * i * seg * 0.5, at.y - i * seg * 0.85, at.z - cs * i * seg * 0.5)); this.last.copy(at); chain[0].copy(at);
+    const S = this.scale, at = new THREE.Vector3(x - sn * 0.3 * S, y + 0.6 * (1 + this.sq) * S, z - cs * 0.3 * S), seg = 0.094 * S; if (this.last.distanceTo(at) > 3) chain.forEach((c, i) => c.set(at.x - sn * i * seg * 0.5, at.y - i * seg * 0.85, at.z - cs * i * seg * 0.5)); this.last.copy(at); chain[0].copy(at);
     this.spread += ((p.gliding ? 1 : 0) - this.spread) * k(12);
     for (let i = 1; i < ROWS; i++) {
       const c = chain[i], q = chain[i - 1]; c.y -= (p.gliding ? 0.2 : 2.3) * dt * S; c.x -= sn * (moving ? 1.6 : 0.5) * dt * S; c.z -= cs * (moving ? 1.6 : 0.5) * dt * S; c.y += Math.sin(t * 11 - i) * 0.004 * S * (speed > 1 ? 1 : 0.2);
       if (p.gliding) c.lerp(new THREE.Vector3(at.x - sn * i * seg * 1.05, at.y + 0.18 + Math.sin(t * 14 - i) * 0.03, at.z - cs * i * seg * 1.05), k(10)); const d = c.distanceTo(q); if (d > seg) c.sub(q).multiplyScalar(seg / d).add(q);
       const bx = c.x - x, bz = c.z - z, back = bx * sn + bz * cs, min = -0.34 * S; if (back > min && c.y > y) { c.x -= sn * (back - min); c.z -= cs * (back - min); } if (p.grounded) c.y = Math.max(c.y, y + 0.07);
     }
-    const a = this.cape.geometry.attributes.position;
-    for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) { const u = i / (COLS - 1) - 0.5, w = (0.44 + j * 0.075 + this.spread * (0.5 + j * 0.1)) * S, c = chain[j], bow = Math.cos(u * 3) * 0.05 * S, f = Math.sin(u * 8 + t * 6 - j) * 0.016 * j * S; a.setXYZ(j * COLS + i, c.x + cs * u * w - sn * (bow - 0.05 * S) + sn * f, c.y + f * 0.6 - (this.spread * u * u * 0.5) * S, c.z - sn * u * w - cs * (bow - 0.05 * S) + cs * f); }
-    a.needsUpdate = true; this.cape.geometry.computeVertexNormals();
+    const a = this.cape.geometry.attributes.position, up = new THREE.Vector3(), inv = this.tilt.matrixWorld;
+    this.root.updateMatrixWorld(true); const local = inv.clone().invert(), wide = body.scale.x * 1.02;
+    for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+      const v = j / (ROWS - 1), u = i / (COLS - 1) - 0.5, w = (0.4 + v * 0.5 + this.spread * (0.5 + v * 0.6)) * S, c = chain[j], f = Math.sin(u * 7 + t * 6 - v * 5) * 0.07 * v * S, hem = (Math.cos(u * Math.PI) - 1) * 0.07 * v * S;
+      up.set(c.x + cs * u * w + sn * f, c.y + f * 0.4 - hem - this.spread * u * u * 0.5 * S, c.z - sn * u * w + cs * f).applyMatrix4(local);
+      // In the hero's own space: keep every thread outside the paste, wrapping round the shoulders.
+      const r = girth((up.y - body.position.y) / body.scale.y) * wide + 0.035 + v * 0.02, q = Math.hypot(up.x, up.z); if (r > 0.05 && q < r) { if (up.z > -0.02) up.z = -0.02; const n = Math.hypot(up.x, up.z) || 1; if (Math.abs(up.x) < r) up.z = -Math.sqrt(r * r - up.x * up.x); else { up.x *= r / n; up.z *= r / n; } }
+      // The collar sits on the paste rather than behind it
+      if (j < 2 && r > 0.05) { const n = Math.hypot(up.x, up.z) || 1, pull = 1 + ((r - 0.05) / n - 1) * (j ? 0.6 : 1); up.x *= pull; up.z *= pull; }
+      up.applyMatrix4(inv); a.setXYZ(j * COLS + i, up.x, p.grounded ? Math.max(up.y, y + 0.03) : up.y, up.z);
+    }
+    this.clasps.forEach((m, i) => { const k = i ? COLS - 1 : 0; m.position.set(a.getX(k), a.getY(k), a.getZ(k)); }); a.needsUpdate = true; this.cape.geometry.computeVertexNormals();
   }
 }

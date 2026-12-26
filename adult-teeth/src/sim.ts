@@ -1,7 +1,7 @@
 // The game rules. `step` advances a State by one fixed tick and knows nothing of drawing,
 // sound or the camera; it reports what happened through `events`.
 import { V3, hyp } from './field';
-import { Block, Level, enemyPos, moverPos, zipAt } from './level';
+import { Block, Boss, Level, enemyPos, moverPos, zipAt } from './level';
 import { spotKey } from './mesh';
 
 export const DT = 1 / 120, MAX_HP = 3, R = 0.4, TALL = 1.12;
@@ -24,13 +24,16 @@ export interface Player {
 export interface Shot { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; }
 /** Beans chase, so unlike other enemies they carry state. mode: 0 idle, 1 winding up, 2 rolling, 3 dizzy. */
 export interface Bean { x: number; y: number; z: number; mode: number; t: number; fx: number; fz: number; }
+/** asleep, roaring, taking aim, charging, stunned, skidding, crouching, in the air, landed, spitting, hurt, gone */
+export type Mood = 'sleep' | 'roar' | 'aim' | 'charge' | 'dizzy' | 'skid' | 'crouch' | 'leap' | 'thud' | 'spit' | 'hurt' | 'gone';
+export interface BossState { x: number; y: number; z: number; fx: number; fz: number; mood: Mood; t: number; hp: number; turn: number; /** Where a leap began and will end. */ from: V3; to: V3; /** Radius of the shock wave from `to`, or 0. */ wave: number; }
 export interface State {
   t: number; p: Player; bubbles: Float32Array; crumbles: Float32Array; killed: Uint8Array; broken: Uint8Array; taken: Uint8Array; filled: Uint8Array;
   clean: Uint8Array; cleanCount: number; cellLeft: Int32Array; beans: (Bean | null)[]; shots: Shot[]; aim: Float32Array;
-  checkpoint: number; faints: number; safe: V3; floodOn: boolean; floodDone: boolean; floodY: number; done: boolean;
+  checkpoint: number; faints: number; safe: V3; floodOn: boolean; floodDone: boolean; floodY: number; done: boolean; boss: BossState | null;
 }
 export type Ev =
-  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'gate' | 'splatjump' | 'glide' | 'clang' | 'spit' | 'rev'; x: number; y: number; z: number; v?: number }
+  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'gate' | 'splatjump' | 'glide' | 'clang' | 'spit' | 'rev' | 'roar' | 'thud' | 'stun' | 'bosshit' | 'bossdie'; x: number; y: number; z: number; v?: number }
   | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'break'; x: number; y: number; z: number; i: number }
   | { k: 'clean'; x: number; y: number; z: number; ids: number[] };
 
@@ -40,10 +43,11 @@ export function newState(L: Level): State {
     t: 0, p: { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, grounded: true, coyote: 0, jbuf: 0, cut: false, canDash: true, dashT: 0, dashCd: 0, gliding: false, glide: GLIDE, wall: null, wallCoyote: 0, lastWall: null, wallRun: 0, lock: 0, splat: 0, splatT: 0, splatJumpT: 0, zip: -1, rideD: 0, rideV: 0, rideCd: 0, mover: -1, hp: MAX_HP, inv: 0, dead: 0, still: 0 },
     bubbles: new Float32Array(L.bubbles.length).fill(-100), crumbles: new Float32Array(L.crumbles.length).fill(-100), killed: new Uint8Array(L.enemies.length), broken: new Uint8Array(L.plugs.length), taken: new Uint8Array(L.pickups.length), filled: new Uint8Array(L.cores.length),
     clean: new Uint8Array(L.mesh.grime.length), cleanCount: 0, cellLeft: Int32Array.from(L.mesh.cells, c => c.length), beans: L.enemies.map(e => e.kind === 'bean' ? { x: e.x, y: e.y, z: e.z, mode: 0, t: 0, fx: 0, fz: 1 } : null), shots: [], aim: new Float32Array(L.enemies.length),
-    checkpoint: -1, faints: 0, safe: [s.x, s.y, s.z], floodOn: false, floodDone: false, floodY: L.flood ? L.flood.from : -1e3, done: false,
+    checkpoint: -1, faints: 0, safe: [s.x, s.y, s.z], floodOn: false, floodDone: false, floodY: L.flood ? L.flood.from : -1e3, done: false, boss: L.boss ? wake(L.boss) : null,
   };
 }
-export const gateOpen = (S: State) => S.filled.every(Boolean);
+const wake = (b: Boss): BossState => ({ x: b.x, y: b.y, z: b.z, fx: 0, fz: 1, mood: 'sleep', t: 0, hp: b.hp, turn: 0, from: [0, 0, 0], to: [0, 0, 0], wave: 0 });
+export const gateOpen = (S: State) => S.filled.every(Boolean) && (!S.boss || S.boss.hp <= 0);
 export const crumbleSolid = (S: State, i: number) => { const a = S.t - S.crumbles[i]; return a < CRUMBLE_HOLD || a > CRUMBLE_BACK; };
 export const bubbleReady = (S: State, i: number) => S.t - S.bubbles[i] > BUBBLE_BACK;
 
@@ -104,7 +108,7 @@ export function step(L: Level, S: State, c: Controls, ev: Ev[]) {
     }
     move(L, S, c, ev);
   }
-  touch(L, S, c, ev); foes(L, S, c, ev);
+  touch(L, S, c, ev); foes(L, S, c, ev); if (L.boss && S.boss) fight(L, L.boss, S, S.boss, c, ev);
 
   if (L.flood) {
     if (!S.floodOn && !S.floodDone && p.y > L.flood.trigger) { S.floodOn = true; ev.push({ k: 'soda', x: p.x, y: p.y, z: p.z }); }
@@ -227,6 +231,47 @@ function foes(L: Level, S: State, c: Controls, ev: Ev[]) {
   S.shots = S.shots.filter(s => s.life > 0);
 }
 
+// --- The boss. Each time it is hurt it gets a longer, faster routine.
+const ROUTINE: Mood[][] = [['aim', 'crouch', 'aim'], ['crouch', 'aim', 'spit', 'aim'], ['spit', 'crouch', 'crouch', 'aim']];
+export const BOSS_R = 1.55, AIM = [0.95, 0.8, 0.65], RUSH = [12.5, 14, 15.5], LEAP = 0.95, DIZZY = 4.4;
+function fight(L: Level, B: Boss, S: State, b: BossState, c: Controls, ev: Ev[]) {
+  if (b.mood === 'gone') return; const p = S.p, dx = p.x - b.x, dz = p.z - b.z, d = hyp(dx, dz) || 1, rage = Math.min(2, B.hp - b.hp), at = (k: Ev['k']) => ev.push({ k, x: b.x, y: b.y, z: b.z } as Ev), be = (m: Mood) => { b.mood = m; b.t = 0; }; b.t += DT;
+  const next = () => { const r = ROUTINE[rage]; be(r[b.turn++ % r.length]); if (b.mood === 'aim') at('rev'); }, face = () => { b.fx = dx / d; b.fz = dz / d; };
+  if (b.wave > 0) { const was = b.wave; b.wave += 9.5 * DT; const q = hyp(p.x - b.to[0], p.z - b.to[2]); if (p.dead <= 0 && p.zip < 0 && q > was - 0.35 && q < b.wave + 0.35 && p.y < B.y + 0.55 && p.y > B.y - 1) hurt(S, ev, (p.x - b.to[0]) / (q || 1), (p.z - b.to[2]) / (q || 1)); if (b.wave > B.r + 2) b.wave = 0; }
+  switch (b.mood) {
+    case 'sleep': if (p.dead <= 0 && hyp(p.x - B.x, p.z - B.z) < B.r + 0.3 && Math.abs(p.y - B.y) < 3) { be('roar'); at('roar'); } break;
+    case 'roar': face(); if (b.t > 1.5) next(); break;
+    case 'aim': if (b.t < AIM[rage] - 0.18) face(); if (b.t > AIM[rage]) be('charge'); break;
+    case 'charge': {
+      const s = RUSH[rage] * DT, x = b.x + b.fx * s, z = b.z + b.fz * s; if (L.field.dist(x, b.y + 1.8, z) < BOSS_R - 0.1) { be('dizzy'); at('stun'); } else if (hyp(x - B.x, z - B.z) > B.r - BOSS_R) be('skid'); else { b.x = x; b.z = z; } break;
+    }
+    case 'skid': if (b.t > 0.7) next(); break;
+    case 'dizzy': if (b.t > DIZZY) next(); break;
+    case 'crouch': face(); if (b.t > 0.55) {
+      const q = hyp(p.x - B.x, p.z - B.z), k = Math.min(1, (B.r - 2.6) / (q || 1)); let x = B.x + (p.x - B.x) * k, z = B.z + (p.z - B.z) * k; const gap = L.field.dist(x, B.y + 1.8, z); if (gap < BOSS_R + 0.1) { const n = L.field.normal(x, B.y + 1.8, z, [0, 0, 0]), by = BOSS_R + 0.15 - gap; x += n[0] * by; z += n[2] * by; }
+      b.from = [b.x, b.y, b.z]; b.to = [x, B.y, z]; be('leap'); } break;
+    case 'leap': { const u = Math.min(1, b.t / LEAP), k = u * u * (3 - 2 * u); b.x = b.from[0] + (b.to[0] - b.from[0]) * k; b.z = b.from[2] + (b.to[2] - b.from[2]) * k; b.y = B.y + Math.sin(u * Math.PI) * 6.4; if (u >= 1) { b.y = B.y; b.wave = 0.8; be('thud'); at('thud'); } break; }
+    case 'thud': if (b.t > 0.95) next(); break;
+    case 'spit': {
+      face(); const n = 2 + rage; for (let i = 0; i < n; i++) if (b.t - DT < 0.5 + i * 0.42 && b.t >= 0.5 + i * 0.42) { const T = 0.75 + d * 0.022, g = 22, tx = dx + p.vx * T * 0.55, tz = dz + p.vz * T * 0.55; S.shots.push({ x: b.x, y: b.y + 3, z: b.z, vx: tx / T, vz: tz / T, vy: (p.y + 0.2 - b.y - 3 + 0.5 * g * T * T) / T, life: 4 }); at('spit'); } if (b.t > 0.9 + n * 0.42) next(); break;
+    }
+    case 'hurt': if (b.t > 1.3) next(); break;
+  }
+  if (p.dead > 0) return; const low = b.mood === 'dizzy', tall = low ? 1.9 : 3.1, r = BOSS_R + 0.38; if (d > r || p.y > b.y + tall || p.y + TALL < b.y + 0.1) return; const ux = dx / d, uz = dz / d;
+  if (low) {
+    if (p.splat === 2) {
+      b.hp--; p.splat = 0; p.vy = 15; p.cut = false; p.canDash = true; p.glide = GLIDE; p.vx = ux * 5; p.vz = uz * 5; p.inv = Math.max(p.inv, 0.8); b.turn = 0; L.pickups.forEach((k, i) => { if (k.kind === 'heart') S.taken[i] = 0; });
+      if (b.hp <= 0) { be('gone'); b.wave = 0; S.shots = []; at('bossdie'); ev.push({ k: 'gate', ...L.goal }); } else { be('hurt'); at('bosshit'); } return;
+    }
+    // Lying still it is only an obstacle, and its top is a place to stand on for a moment.
+    if (p.vy <= 0 && p.y > b.y + tall - 0.6) { p.vy = 9; p.cut = false; p.canDash = true; ev.push({ k: 'clang', x: p.x, y: p.y, z: p.z }); return; }
+    p.x = b.x + ux * r; p.z = b.z + uz * r; if (p.dashT > 0) p.dashT = 0; return;
+  }
+  if (b.mood === 'hurt' || b.mood === 'sleep') { p.x = b.x + ux * r; p.z = b.z + uz * r; return; }
+  if (p.vy < -0.5 && p.y > b.y + tall - 0.9 && b.mood !== 'leap') { p.vy = 14; p.splat = 0; p.cut = false; p.canDash = true; p.vx = ux * 6; p.vz = uz * 6; ev.push({ k: 'clang', x: p.x, y: p.y, z: p.z }); return; }
+  hurt(S, ev, ux, uz);
+}
+
 function hurt(S: State, ev: Ev[], dx: number, dz: number, up = 8.5, toss = false) {
   const p = S.p; if (p.dead > 0 || (p.inv > 0 && !toss)) return; p.zip = -1; p.rideCd = 0.4; p.dashT = p.splat = p.coyote = 0; p.grounded = false; p.cut = false; p.canDash = true; p.gliding = false; p.glide = GLIDE; p.vy = up; p.vx = dx * 7; p.vz = dz * 7; p.lock = 0.24;
   if (p.inv > 0) return; p.hp--; p.inv = 1.5; ev.push({ k: 'hurt', x: p.x, y: p.y + 0.5, z: p.z }); if (p.hp <= 0) die(S, ev, true);
@@ -235,7 +280,7 @@ function die(S: State, ev: Ev[], already = false) { const p = S.p; if (p.dead > 
 /** Hearts left: back to the last firm footing. None left: back to the last rinse cup with a full set. */
 function respawn(L: Level, S: State, ev: Ev[]) {
   const p = S.p, cup = S.checkpoint >= 0 ? L.checkpoints[S.checkpoint] : L.start, faint = p.hp <= 0; let to: V3 = S.safe;
-  if (faint) { p.hp = MAX_HP; S.faints++; S.killed.fill(0); L.enemies.forEach((e, i) => { const b = S.beans[i]; if (b) Object.assign(b, { x: e.x, y: e.y, z: e.z, mode: 0, t: 0 }); }); }
+  if (faint) { p.hp = MAX_HP; S.faints++; S.killed.fill(0); L.enemies.forEach((e, i) => { const b = S.beans[i]; if (b) Object.assign(b, { x: e.x, y: e.y, z: e.z, mode: 0, t: 0 }); }); if (L.boss && S.boss && S.boss.hp > 0) S.boss = wake(L.boss); }
   if (faint || (S.floodOn && to[1] < S.floodY + 3.5)) to = [cup.x, cup.y, cup.z]; if (S.floodOn && L.flood) S.floodY = Math.min(S.floodY, Math.max(L.flood.from, to[1] - 7)); S.safe = [...to]; S.shots = [];
   Object.assign(p, { x: to[0], y: to[1], z: to[2], vx: 0, vy: 0, vz: 0, dead: 0, inv: 1.3, grounded: true, canDash: true, wall: null, lock: 0, mover: -1, coyote: 0, jbuf: 0, still: 0, glide: GLIDE }); ev.push({ k: 'respawn', x: p.x, y: p.y, z: p.z });
 }
