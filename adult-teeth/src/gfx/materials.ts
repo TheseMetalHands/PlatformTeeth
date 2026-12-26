@@ -29,6 +29,7 @@ export interface Look {
   /** Edits `roughnessFactor`. */ rough?: string;
   /** An expression giving surface height in world units, used to tilt the normal. May use `vWp` and `vOp`. */ bump?: string;
   /** Another vec2 varying the bump depends on. */ bumpVec?: string;
+  /** Brightest it may get, so that large wet surfaces facing the sun do not bloom into a white blot. */ calm?: number;
   /** Edits `totalEmissiveRadiance`; `ndv` is the facing ratio. */ glow?: string;
 }
 let serial = 0;
@@ -53,7 +54,8 @@ export function dress<M extends THREE.Material>(m: M, l: Look): M {
         vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float det=dot(sx,r1); det*=faceDirection;
         vec3 gr=sign(det)*(hx*r1+hy*r2); vec3 bn=abs(det)*normal-gr*(1.-smoothstep(.012,.07,length(px)+length(py)));   // fine bumps would only glitter far away
         float bl=length(bn), face=smoothstep(.04,.3,dot(normal,normalize(vViewPosition))); if(bl>1e-12 && bl<1e12) normal=normalize(mix(normal,bn/bl,face)); }` : ''}`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ float ndv=clamp(dot(normal,normalize(vViewPosition)),0.,1.); ${l.glow ?? ''} }`);
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ float ndv=clamp(dot(normal,normalize(vViewPosition)),0.,1.); ${l.glow ?? ''} }`)
+      .replace('#include <opaque_fragment>', `${l.calm ? `{ float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)), knee=${(l.calm * 0.7).toFixed(3)}, room=${(l.calm * 0.3).toFixed(3)}; if(peak>knee) outgoingLight*=(knee+room*(1.-exp((knee-peak)/room)))/peak; }` : ''}\n#include <opaque_fragment>`);
   };
   return m;
 }
@@ -62,8 +64,9 @@ const phys = (p: THREE.MeshPhysicalMaterialParameters) => new THREE.MeshPhysical
 export const gloss = (color: THREE.ColorRepresentation, roughness = 0.3, extra: THREE.MeshPhysicalMaterialParameters = {}) => phys({ color, roughness, clearcoat: 0.8, clearcoatRoughness: 0.18, ...extra });
 
 /** Wet flesh for gums, tongue, cheeks. */
-export function flesh(color: THREE.ColorRepresentation, o: { bump?: string; rough?: number; glow?: string; color?: string } = {}) {
+export function flesh(color: THREE.ColorRepresentation, o: { bump?: string; rough?: number; calm?: number; glow?: string; color?: string } = {}) {
   return dress(phys({ color, roughness: o.rough ?? 0.4, clearcoat: 0.9, clearcoatRoughness: 0.16 }), {
+    calm: o.calm,
     bump: o.bump ?? 'fbm(vWp*2.6)*.09 + vn(vWp*17.)*.006',
     color: `float n=fbm(vWp*1.3); diffuseColor.rgb*=mix(vec3(.62,.42,.50),vec3(1.12,1.06,1.02),n); ${o.color ?? ''}`,
     glow: `totalEmissiveRadiance += diffuseColor.rgb*vec3(.5,.12,.1)*(.07+.55*pow(1.-ndv,2.5)); ${o.glow ?? ''}`,

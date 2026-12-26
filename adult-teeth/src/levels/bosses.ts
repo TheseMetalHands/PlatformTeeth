@@ -18,7 +18,7 @@ export function gob() {
   for (const [x, z] of ring(5, 8.6, 0.314)) b.f.drum(x, z, -2, 2.2, 1.5, 1.7, 0.5, { k: 0.5 });
   b.hint(0, 3, 29.4, 4, 'gobking').hint(0, 0, 0, 14, 'bounce').boss(0, 0, 0, 15.6, 3, 'King Gob', 'gob'); b.mint(0, 2.4, 21.4).mints([5, 3, 29.2], [20, 3, 21.6], 6).mints([-5, 3, 29.2], [-20, 3, 21.6], 6).mints([14, 3, -26], [21, 3, -21], 3).mints([-14, 3, -26], [-21, 3, -21], 3);
   b.coin(29.6, 3, 0).coin(-29.6, 3, 0).coin(0, 6.4, -21.4, true); for (const [x, z] of ring(5, 12.4)) b.plaque(x, 0, z, 2.8); for (const [x, z] of ring(5, 4.6)) b.plaque(x, 0, z, 2.2); for (const [x, z] of ring(6, 29.6)) b.plaque(x, 3, z, 2.3);
-  b.life(26, 3, -14).islet(-62, 3, 0, DASH2); finish(b); return b.build({ id: 'gob', name: 'Gob Smacked', tooth: 'Wisdom tooth', theme: 'premolar', look: 'mint', blurb: 'Boss fight! King Gob never stops bouncing. Until he does.', par: 130 });
+  b.life(26, 3, -14).islet(-61, 3, 0, DASH2); finish(b); return b.build({ id: 'gob', name: 'Gob Smacked', tooth: 'Wisdom tooth', theme: 'premolar', look: 'mint', blurb: 'Boss fight! King Gob never stops bouncing. Until he does.', par: 130 });
 }
 
 /** A heap of tartar in a cape, breathing through three vents. */

@@ -194,7 +194,7 @@ function land(L: Level, S: State, ev: Ev[], on: Solid | null) {
     if (b.by === 'splat' || (b.by === 'mega' && S.moves & WAVE)) smash(S, ev, i, b); else if (under || gap < 1.6) ev.push({ k: 'dud', i, x: b.c[0], y: b.c[1] + b.h[1], z: b.c[2] }); if (under && S.broken[i]) { p.grounded = false; p.coyote = 0; }
   });
   L.enemies.forEach((e, i) => { if (S.killed[i]) return; const q = S.beans[i] ?? enemyPos(e, S.t); if (hyp(q.x - p.x, q.z - p.z) < 2.3 * wide && Math.abs(q.y - p.y) < 1.4) kill(S, ev, i, q); });
-  L.cores.forEach((k, i) => { if (S.filled[i] || hyp(k.x - p.x, k.z - p.z) > 2.6 || Math.abs(k.y - p.y) > 2) return; S.filled[i] = 1; ev.push({ k: 'fill', i, x: k.x, y: k.y, z: k.z }); wipe(L, S, ev, k.x, k.y, k.z, 4); if (gateOpen(S)) ev.push({ k: 'gate', ...L.goal }); });
+  L.cores.forEach((k, i) => { if (S.filled[i] || hyp(k.x - p.x, k.z - p.z) > 2.6 || Math.abs(k.y - p.y) > 2 || L.plugs.some((q, j) => !S.broken[j] && hyp(q.c[0] - k.x, q.c[2] - k.z) < 1 && Math.abs(q.c[1] - k.y) < 3)) return; S.filled[i] = 1; ev.push({ k: 'fill', i, x: k.x, y: k.y, z: k.z }); wipe(L, S, ev, k.x, k.y, k.z, 4); if (gateOpen(S)) ev.push({ k: 'gate', ...L.goal }); });
 }
 const smash = (S: State, ev: Ev[], i: number, b: Block) => { S.broken[i] = 1; ev.push({ k: 'break', i, x: b.c[0], y: b.c[1], z: b.c[2] }); };
 const kill = (S: State, ev: Ev[], i: number, q: { x: number; y: number; z: number }) => { S.killed[i] = 1; ev.push({ k: 'kill', i, x: q.x, y: q.y + 0.4, z: q.z }); };

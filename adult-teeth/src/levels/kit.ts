@@ -7,7 +7,7 @@ export interface Stretch { /** A point on it: `t` from 0 to 1 along, `side` unit
 export interface RoadOpts { w?: number; /** Half width at the far end. */ w2?: number; rise?: number; /** Degrees to bend right over its length. */ turn?: number; /** Plaque patches; the default covers it. */ dirt?: number; mints?: number; dist?: number; pitch?: number; }
 
 /** Clear distance from edge to edge for each kind of test. */
-const TESTS = { ledge: 2.4, wide: 13.5, far: 20, vast: 28 };
+const TESTS = { ledge: 2.4, wide: 13.5, far: 20, vast: 26.5 };
 /** Lays ridges and gaps end to end, with plaque, mints and a camera heading to match. Heading 90 is east; turning right heads south. */
 export class Trail {
   constructor(private b: Builder, public x: number, public y: number, public z: number, public yaw = 90, private bottom = -28, private flare = 0.12) {}

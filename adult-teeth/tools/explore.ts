@@ -33,7 +33,7 @@ export function explore(L: Level, max = 6000, moves = 0, from?: Node[], stop?: (
     (S, _k, m) => { const w = !!S.p.wall; if (w && S.p.vy < 4) { m.walls++; return go(a + (m.walls % 2) * Math.PI, 1, { jump: true, jumpP: true }); } return go(a + (m.walls % 2) * Math.PI, 1, { jump: true, jumpP: m.air === 0 }); },
     ...(has(DOUBLE) ? [leap(a, [50]), leap(a, [80], [40]), leap(a, [60], [110]), (_: State, k: number) => go(a, k < 60 ? 0.35 : 0.9, { jump: k !== 49, jumpP: k === 0 || k === 50 })] : []),
     ...(has(DOUBLE | CAPE) ? [leap(a, [50, 100]), leap(a, [70, 140], [40]), leap(a, [60, 160], [115])] : []),
-    ...(has(DOUBLE | CAPE | DASH2) ? [leap(a, [60, 170], [40, 120]), leap(a, [60, 180], [110, 140])] : []),
+    ...(has(DOUBLE | CAPE | DASH2) ? [leap(a, [60, 170], [40, 120]), leap(a, [80, 170], [60, 150])] : []),
     ...(has(SHOOT) && L.plugs.some((q, i) => q.by === 'shot' && !S.broken[i]) ? [(_: State, k: number) => ({ ...go(a, k < 2 ? 0.3 : 0, {}), shootP: k === 3 })] : []),
   ];
   // Air rising: open the cape in the column, ride it to the top, then set off.

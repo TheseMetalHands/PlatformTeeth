@@ -97,7 +97,7 @@ export function express() {
   // Up by brush, then swap lines in the air
   const g3 = t.gap(52, { rise: 5, turn: -50, w: 11 }); b.zip(g3.at(0.005, -1.6, 7.6), g3.at(0.2, -1.4, 5.2), g3.at(0.38, 0, 3.8)); t.pillar(g3.at(0.455, 0.4, -0.6), 2.8); b.zip(g3.at(0.51, 0.6, 2.7), g3.at(0.62, 2.4, 0.4), g3.at(0.76, 1, 1.2)); t.pillar(g3.at(0.885, 2.6, -0.6), 3); b.zipMints(4); b.life(...g3.at(0.45, 0.4, 3.4), true); 
   const r3 = t.road(14, { w: 4.2 }); b.cup(...r3.at(0.3, -2.6)).heart(...r3.at(0.3, 2.6)).foe('bean', r3.at(0.75)); b.coin(...t.pillar(r3.at(0.5, 9.6, 0.8), 2.2));
-  b.islet(...r3.at(0.5, -34.4), DASH2); t.test('far'); const rf = t.road(11, { w: 3.8 }); b.cup(...rf.at(0.3, -2.4)).foe('crust', rf.at(0.7, -2.2), rf.at(0.7, 2.2), 1.7);
+  b.islet(...r3.at(0.5, -33), DASH2); t.test('far'); const rf = t.road(11, { w: 3.8 }); b.cup(...rf.at(0.3, -2.4)).foe('crust', rf.at(0.7, -2.2), rf.at(0.7, 2.2), 1.7);
   const g4 = t.gap(12, { rise: 4 }); b.mover(g4.at(0.3), g4.at(0.62, 0, 0.8), 1.6, 1.6, 4.4, 0, g4.yaw(0)); const r4 = t.road(9, { w: 3.6 }); b.cup(...r4.at(0.4, 2)); b.foe('gunk', r4.at(0.6, -2), r4.at(0.6, 2));
   // The long one
   const g5 = t.gap(84, { rise: -12, turn: 60, w: 9 }); b.zip(...[0.01, 0.2, 0.4, 0.6, 0.8, 0.97].map((k, i) => g5.at(k, [0, 3, -3, 3, -2, 0][i], 2.8 - [0, 1.4, 1.8, 1.8, 1.4, 0][i]))); b.zipMints(12); b.coin(...t.pillar(g5.at(0.985, 9.4, -0.6), 2.2));
@@ -129,7 +129,7 @@ export function espresso() {
   const b = new Builder(-30, -23, 1.25), t = new Trail(b, 0, -8, 0, 90, -34, 0.08); b.f.drum(0, 0, -34, -8, 6, 4.8);
   const a = t.road(18, { w: 4.2 }); b.start(-1, -8, 0, Math.PI / 2).hint(...a.at(0.8), 6, 'coffee').foe('gunk', a.at(0.6, -2.4), a.at(0.6, 2.4)); b.coin(...t.pillar([-2, -10.4, 10.4], 2.3)); b.cup(...a.at(0.85, 2.8));
   t.test('vast'); const over = t.road(14, { w: 4 }); b.cup(...over.at(0.4, -2.6)).foe('bean', over.at(0.75)).foe('gunk', over.at(0.6, -2.4), over.at(0.6, 2.4));
-  b.flood(-22, 27, 1.2, -5.2);
+  b.flood(-22, 27, 0.98, -5.2);
   const steps = (n: number, len: number, rise: number, turn = 0, each: (p: [number, number, number], yaw: number, i: number) => void = (p, y) => b.wood(...p, 1.7, 1.6, y)) => { const g = t.gap(len, { rise, turn, w: 6 }); for (let i = 0; i < n; i++) { const k = (i + 0.7) / (n + 0.4), p = g.at(k, i % 2 ? 1.2 : -1.2, 0.2); each(p, g.yaw(k), i); b.mint(p[0], p[1] + 0.9, p[2]); } return g; };
   steps(3, 15, 5); const r1 = t.road(20, { w: 3.6, rise: 3, turn: 45 }); b.foe('gunk', r1.at(0.4, -2.2), r1.at(0.4, 2.2)).foe('bug', r1.at(0.75, -2, 1.6), r1.at(0.75, 2, 1.6)); b.cup(...r1.at(0.12, 2.4));
   steps(3, 16, 4.6, 0, (p, y) => b.crumble(...p, 1.3, 1.3, y)); const r2 = t.road(18, { w: 3.6, rise: 3.4, turn: 45 }); b.roller([0.97, 0.7, 0.4, 0.05].map(k => r2.at(k)), 0.8, 5.5, 12); b.cup(...r2.at(0.04, -2.4)); b.heart(...r2.at(0.5, 2.6));

@@ -26,7 +26,7 @@ export function corkscrew() {
 export function updraft() {
   const { b, t } = setUp(50, 8.6); ground(b, t, 20); const at = (d: number, y: number, w = 2) => t.p(d, y, w * 0.85);
   const blow = (d: number, out: number, y0: number, y1: number, speed = 7.5) => { const a = d * Math.PI / 180, R = t.r(y0) + out; const x = Math.cos(a) * R, z = -Math.sin(a) * R; b.updraft(x, z, 2.3, y0, y1, speed); for (let y = y0 + 4; y < y1 - 1; y += 2.4) b.mint(x, y, z); };
-  { const e = t.p(-40, 0, 6); approach(b, e, inward(e), ['ledge', 'far'], { bottom: -14 }); } b.islet(-50, 0, 0, DASH2); b.hint(...t.p(-10, 0, 4), 8, 'updraft'); b.foe('gunk', t.p(80, 0, 4), t.p(120, 0, 4)).foe('bean', t.p(200, 0, 4)).foe('gunk', t.p(260, 0, 4), t.p(290, 0, 4)); b.coin(...t.p(160, 0, 4.6));
+  { const e = t.p(-40, 0, 6); approach(b, e, inward(e), ['ledge', 'far'], { bottom: -14 }); } b.islet(...t.p(-40, -5.4, 92.6), DASH2); b.hint(...t.p(-10, 0, 4), 8, 'updraft'); b.foe('gunk', t.p(80, 0, 4), t.p(120, 0, 4)).foe('bean', t.p(200, 0, 4)).foe('gunk', t.p(260, 0, 4), t.p(290, 0, 4)); b.coin(...t.p(160, 0, 4.6));
   blow(0, 4.4, -1, 12); t.shelf(22, 80, 8, 8.4, 2.2); b.cup(...at(30, 8.1, 2.2)).foe('gunk', at(48, 8.2, 2.2), at(72, 8.3, 2.2));
   t.wood(98, 9.8, 1.8); blow(122, 3.4, 5, 20); t.shelf(142, 190, 16, 16, 2.2); b.cup(...at(150, 16, 2.2)).foe('crust', at(165, 16, 2.2), at(184, 16, 2.2), 1.5); b.coin(...t.p(122, 21.6, 3.4), true);
   // Three quick columns, hopping from one to the next
@@ -47,7 +47,7 @@ export function ferris() {
   wheel(10, 5, 4.4, 4, 10); t.shelf(46, 100, 8.4, 8.8, 2.1); b.cup(...at(54, 8.5, 2.1)).foe('gunk', at(68, 8.6, 2.1), at(92, 8.7, 2.1));
   t.wood(118, 10.4); t.wood(136, 12.2); wheel(168, 16.6, 4.6, 5, -10); t.shelf(204, 250, 20, 20, 2); b.cup(...at(212, 20)).foe('crust', at(224, 20), at(244, 20), 1.5); b.coin(...t.p(168, 23.8, 3), true);
   // The coffee starts here
-  b.cup(...at(240, 20)); b.heart(...at(232, 20, 2.4)).hint(...at(240, 20), 5, 'coffee'); b.flood(8, 48.6, 1.15, 21.6);
+  b.cup(...at(240, 20)); b.heart(...at(232, 20, 2.4)).hint(...at(240, 20), 5, 'coffee'); b.flood(8, 48.6, 1.02, 21.6);
   t.wood(268, 21.8); t.wood(287, 23.6); wheel(320, 27.6, 4, 4, 8.4); t.shelf(352, 392, 30.4, 31, 1.9, { mints: true }); b.foe('gunk', at(364, 30.6), at(386, 30.9), 1.5); b.life(...t.p(320, 34.4, 3), true);
   t.crumble(411, 32); t.crumble(431, 33.2); wheel(466, 37.4, 4, 4, -8); t.shelf(502, 540, 40.4, 41, 1.7); b.cup(...at(510, 40.5, 1.7)); b.coin(...t.p(530, 43.6, 4.4), true); t.wood(560, 42.6); wheel(604, 46, 3.4, 4, 7, 3.2); t.shelf(650, 700, 48.6, 48.6, 1.6);
   b.f.drum(0, 0, 44, 52, 3.4, 3.9, 0.6, { k: 1.2 }); b.cup(...at(664, 48.6, 1.6)); t.wood(726, 50.4, 2.4); b.plaque(1.2, 52, 0.4, 2.6).goal(0, 52, 0);

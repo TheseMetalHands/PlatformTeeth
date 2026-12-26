@@ -10,7 +10,7 @@ const vec = (c: string) => { const k = new THREE.Color(c); return `vec3(${k.r.to
 export function buildTooth(L: Level, time: THREE.IUniform) {
   const M = L.mesh, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(M.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(M.nor, 3)); g.setAttribute('aAo', new THREE.BufferAttribute(M.ao, 1)); g.setAttribute('aIn', new THREE.BufferAttribute(M.carved, 1)); g.setIndex(new THREE.BufferAttribute(M.idx, 1));
   const mood = MOODS[L.look], [enamel, warm, deep, pulp] = [mood.enamel, mood.warm, mood.deep, mood.pulp].map(vec), gum = L.killY.toFixed(1), gilt = L.look === 'gold';
-  const mat = dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.34, metalness: gilt ? 0.7 : 0, clearcoat: 0.4, clearcoatRoughness: 0.2 }), {
+  const mat = dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.34, metalness: gilt ? 0.7 : 0, clearcoat: 0.4, clearcoatRoughness: 0.2 }), { calm: gilt ? 1.8 : 1.05,
     uniforms: { uT: time }, vHead: 'attribute float aAo, aIn; varying float vAo, vIn; varying vec3 vNw;', vert: 'vAo=aAo; vIn=aIn; vNw=normal;',
     fHead: `varying float vAo, vIn; varying vec3 vNw; uniform float uT; float ridge(vec3 p){ return 1.-abs(vn(p)*2.-1.); }
       float flank(){ return 1.-smoothstep(.30,.62,vNw.y); }
@@ -44,7 +44,7 @@ export class Plaque {
     owner.forEach((o, v) => { if (o < 0) amt[v] = 0; else if (o !== v) { const l = this.fringe.get(o); if (l) l.push(v); else this.fringe.set(o, [v]); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aG', new THREE.Float32BufferAttribute(amt, 1)); this.clean = new THREE.BufferAttribute(new Float32Array(amt.length), 1); this.clean.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aC', this.clean); g.setIndex(idx);
     const dull = L.look === 'gold' || L.look === 'night' ? '.3' : '1.', tint = L.look === 'gold' ? 'vec3(.42,.62,1.1)' : 'vec3(1.)';
-    this.mesh = new THREE.Mesh(g, dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12 }), {
+    this.mesh = new THREE.Mesh(g, dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12 }), { calm: 0.95,
       vHead: 'attribute float aG, aC; varying float vG, vC;', vert: 'vG=aG; vC=aC; float lump=vn(position*1.7), knob=smoothstep(.55,.85,vn(position*1.15+9.)); transformed+=normal*((.07+.20*lump+.22*knob)*smoothstep(0.,.6,aG)-.03)*(1.-aC*.7);', fHead: 'varying float vG, vC; float wash(){ return smoothstep(.30,.72,vC+(vn(vWp*4.3)-.5)*.55*step(.01,vC)*step(vC,.99)); }',
       color: `float w=wash(), e=vG+(fbm(vWp*2.3)-.5)*.5; if(e<.26||w>.5) discard; float n=fbm(vWp*3.1), pits=smoothstep(.62,.80,vn(vWp*6.5+2.)); vec3 dirt=mix(vec3(.20,.12,.015),vec3(.80,.56,.07),smoothstep(.22,.70,n)); dirt=mix(dirt,vec3(.40,.47,.07),smoothstep(.45,.78,vn(vWp*.9+4.))*.75); dirt=mix(dirt,vec3(.62,.24,.05),smoothstep(.60,.84,vn(vWp*.7+20.))*.6);
         dirt*=1.-.5*pits; dirt*=mix(.42,1.,smoothstep(.26,.7,e))*${tint}; diffuseColor.rgb=mix(dirt,vec3(.86,.98,.94),smoothstep(.12,.5,w)*.85);`,

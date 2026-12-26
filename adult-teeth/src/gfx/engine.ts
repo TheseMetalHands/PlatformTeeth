@@ -8,7 +8,8 @@ const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,
 const screen = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${fragmentShader}`, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
 const DEPTH = /* glsl */`uniform sampler2D tDepth; uniform vec2 uClip, uTan;
 float dist(vec2 u){ float d=texture2D(tDepth,u).r; return uClip.x*uClip.y/(uClip.y-d*(uClip.y-uClip.x)); }
-vec3 pos(vec2 u){ float z=dist(u); return vec3((u*2.-1.)*uTan*z,-z); }`;
+// Snapped to the middle of a depth pixel: at half size the lookups fall between two, and flat ground would get stripes.
+vec3 pos(vec2 u){ vec2 n=vec2(textureSize(tDepth,0)); u=(floor(u*n+.01)+.5)/n; float z=dist(u); return vec3((u*2.-1.)*uTan*z,-z); }`;
 
 
 const depthU = { tDepth: { value: null as THREE.Texture | null }, uClip: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() } };
