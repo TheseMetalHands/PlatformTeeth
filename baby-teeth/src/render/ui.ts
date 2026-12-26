@@ -1,6 +1,7 @@
 // Shared drawing for menus, hints and the heads-up display.
 type G = CanvasRenderingContext2D;
 export const INK = '#3a1230', FONT = 'Fredoka, "Arial Rounded MT Bold", sans-serif';
+import { Bound, Keys, mainKey } from '../keys';
 export type Device = 'keys' | 'pad';
 
 export const CREAM = '#fff6ee', SOFT = '#f0c4c8', GOLD = '#ffd36b', MINT = '#8ff5e6';
@@ -27,8 +28,14 @@ export function star(g: G, x: number, y: number, r: number, lit: boolean) {
   if (lit) { g.shadowColor = 'rgba(255,190,60,.8)'; g.shadowBlur = r * 0.8; const f = g.createLinearGradient(0, y - r, 0, y + r); f.addColorStop(0, '#fff0ae'); f.addColorStop(0.5, '#ffc63c'); f.addColorStop(1, '#e8860c'); g.fillStyle = g.strokeStyle = f; g.lineWidth = r * 0.22; g.fill(); g.stroke(); } else { g.fillStyle = 'rgba(20,0,14,.45)'; g.strokeStyle = 'rgba(255,220,220,.35)'; g.lineWidth = 2; g.fill(); g.stroke(); } g.restore();
 }
 
+/** Puts the player's own keys into every hint. */
+export function showKeys(keys: Keys) {
+  const k = (id: Bound) => mainKey(keys, id), l = k('left'), r = k('right'); GLYPH.move[0] = `${l} ${r}`; GLYPH.jump[0] = k('jump'); GLYPH.shoot[0] = k('shoot'); GLYPH.dash[0] = k('dash'); GLYPH.splat[0] = k('down'); GLYPH.drop[0] = `${k('down')} + ${k('jump')}`;
+}
+/** A key cap centred on x, for the controls screen. */
+export function keycap(g: G, t: string, x: number, y: number, size: number) { key(g, t, x - key(g, t, 0, 0, size, false) / 2, y, size, true); }
 const GLYPH: Record<string, [keys: string, pad: string]> = {
-  move: ['← →', 'L'], jump: ['Space', 'cross'], shoot: ['F', 'circle'], dash: ['Shift', 'square'], splat: ['↓', 'L↓'], drop: ['↓ + Space', 'L↓ + cross'], pause: ['Esc', 'Options'], ok: ['Space', 'cross'], back: ['Esc', 'circle'], mute: ['M', ''],
+  move: ['← →', 'L'], jump: ['Space', 'cross'], shoot: ['F', 'circle'], dash: ['Shift', 'square'], splat: ['↓', 'L↓'], drop: ['↓ + Space', 'L↓ + cross'], pause: ['Esc', 'Options'], ok: ['Enter', 'cross'], back: ['Esc', 'circle'], stick: ['', 'L'], l1: ['', 'L1'], r1: ['', 'R1'], mute: ['M', ''],
 };
 function chip(g: G, name: string, dev: Device, x: number, y: number, size: number, draw: boolean): number {
   const t = GLYPH[name][dev === 'keys' ? 0 : 1];
@@ -43,20 +50,20 @@ function chip(g: G, name: string, dev: Device, x: number, y: number, size: numbe
     }
     return size * 1.36;
   }
-  if (t.includes(' + ')) { const [a] = t.split(' + '); const w = key(g, a, x, y, size, draw); if (draw) label(g, '+', x + w + size * 0.45, y, size, CREAM, 'center', false, 600); return w + size * 0.9 + (dev === 'keys' ? key(g, 'Space', x + w + size * 0.9, y, size, draw) : chip(g, 'jump', dev, x + w + size * 0.9, y, size, draw)); }
+  if (t.includes(' + ')) { const [a] = t.split(' + '); const w = key(g, a, x, y, size, draw); if (draw) label(g, '+', x + w + size * 0.45, y, size, CREAM, 'center', false, 600); return w + size * 0.9 + chip(g, 'jump', dev, x + w + size * 0.9, y, size, draw); }
   return key(g, t, x, y, size, draw);
 }
 function key(g: G, t: string, x: number, y: number, size: number, draw: boolean) {
-  g.font = `600 ${size * 0.82}px ${FONT}`; const w = Math.max(size * (/[←→↓]./.test(t) || /L↓/.test(t) ? 2 : 1.4), g.measureText(t).width + size * 0.9);
+  g.font = `600 ${size * 0.82}px ${FONT}`; const w = Math.max(size * (/[←→↓↑]./.test(t) || /L↓/.test(t) ? 2 : 1.4), g.measureText(t).width + size * 0.9);
   if (draw) {
     g.fillStyle = INK; g.beginPath(); g.roundRect(x, y - size * 0.68, w, size * 1.46, size * 0.34); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x + 2.5, y - size * 0.68 + 2.5, w - 5, size * 1.18, size * 0.26); g.fill();
-    const arrows = t.match(/[←→↓]/g);
+    const arrows = t.match(/[←→↓↑]/g);
     if (!arrows) label(g, t, x + w / 2, y - size * 0.02, size * 0.82, INK, 'center', false, 600);
     else {   // drawn by hand, since the font has no arrows
-      const letter = t.replace(/[←→↓ ]/g, ''), n = arrows.length + (letter ? 1 : 0), gap = size * 0.72, x0 = x + w / 2 - (n - 1) * gap / 2, r = size * 0.27;
+      const letter = t.replace(/[←→↓↑ ]/g, ''), n = arrows.length + (letter ? 1 : 0), gap = size * 0.72, x0 = x + w / 2 - (n - 1) * gap / 2, r = size * 0.27;
       if (letter) label(g, letter, x0, y - size * 0.02, size * 0.82, INK, 'center', false, 600);
       arrows.forEach((a, i) => {
-        g.save(); g.translate(x0 + (i + (letter ? 1 : 0)) * gap, y - size * 0.06); g.rotate(a === '→' ? 0 : a === '↓' ? Math.PI / 2 : Math.PI);
+        g.save(); g.translate(x0 + (i + (letter ? 1 : 0)) * gap, y - size * 0.06); g.rotate(a === '→' ? 0 : a === '↓' ? Math.PI / 2 : a === '↑' ? -Math.PI / 2 : Math.PI);
         g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * 0.75, -r); g.lineTo(-r * 0.75, r); g.closePath(); g.fillStyle = INK; g.fill(); g.restore();
       });
     }

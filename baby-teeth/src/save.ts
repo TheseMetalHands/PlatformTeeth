@@ -1,15 +1,16 @@
 // Progress, kept in the browser between sessions. It is written after every change, so there is nothing to press.
+import type { Keys } from './keys';
 import { ALL_MOVES, DOUBLE, GLIDE, SHOOT, WAVE } from './sim';
 
 export interface Best { time: number; coins: boolean[]; polish: number; stars: number; }
 interface Save {
-  levels: Record<string, Best>; music: boolean; sfx: boolean; /** Picture quality picked by hand, 0 to 2. */ gfx?: number;
+  levels: Record<string, Best>; music: boolean; sfx: boolean; /** Picture quality picked by hand, 0 to 2. */ gfx?: number; /** The player's own keys, if they changed any. */ keys?: Keys; /** Levels whose gold crown has been found. */ crowns: string[];
   lives: number; /** Mints towards the next extra life. */ mints: number;
   /** Levels whose hidden extra life has been taken. */ found: string[];
   /** Moves already explained, as bits. */ told: number; /** Moves the player has pulled off at least once. */ tried: number;
 }
 export const LIVES = 5, MINTS_PER_LIFE = 100;
-const KEY = 'squirt-baby-teeth', fresh = () => ({ levels: {}, lives: LIVES, mints: 0, found: [] as string[], told: 0, tried: 0 });
+const KEY = 'squirt-baby-teeth', fresh = () => ({ levels: {}, lives: LIVES, mints: 0, found: [] as string[], crowns: [] as string[], told: 0, tried: 0 });
 export const save: Save = { ...fresh(), music: true, sfx: true };
 try {
   const old = JSON.parse(localStorage.getItem(KEY) ?? '{}'); Object.assign(save, old);
@@ -17,7 +18,7 @@ try {
   if (old.levels && old.tried === undefined) { save.tried = save.told & SHOOT; save.told &= ~DOUBLE; }
 } catch { /* storage blocked: play without saving */ }
 export function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* as above */ } }
-/** Back to the first tooth, keeping only the sound settings. */
+/** Back to the first tooth, keeping the settings. */
 export function restart() { Object.assign(save, fresh()); store(); }
 
 /** Moves learned by finishing a level, by its place in the order. */

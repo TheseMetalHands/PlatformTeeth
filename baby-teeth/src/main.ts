@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { levels as make } from './levels';
 import { Input } from './input';
+import { BOUND, SLOTS, bind, defaults, keyName, reserved, unbind } from './keys';
 import { Sound } from './audio';
 import { Game, POLISH_GOAL, VIEW_H } from './game';
-import { CREAM, GOLD, MINT, SOFT, button, label, panel, rich, star, FONT } from './render/ui';
+import { CREAM, GOLD, MINT, SOFT, button, keycap, label, panel, rich, showKeys, star, FONT } from './render/ui';
 import { HeroRig } from './render/hero';
 import { newState } from './sim';
 import { UNLOCKS, movesFor, restart, save, store, untold } from './save';
@@ -14,12 +15,13 @@ import { Hero3 } from './gfx/hero3';
 import { shootIcons } from './gfx/icons';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#ui')!, world = document.querySelector<HTMLCanvasElement>('#world')!, g = canvas.getContext('2d')!;
-const input = new Input(), sound = new Sound(), icons = shootIcons(), engine = new Engine(world);
+if (!save.keys) save.keys = defaults(); showKeys(save.keys);
+const input = new Input(save.keys), sound = new Sound(), icons = shootIcons(), engine = new Engine(world);
  sound.musicOn = save.music; sound.sfxOn = save.sfx;
 input.onFirstInput = () => sound.unlock();
 const levels = make.map(f => f()), SPOT = levels.map(l => l.spot);
 
-type Scene = 'title' | 'map' | 'play' | 'pause' | 'results' | 'unlock' | 'over';
+type Scene = 'title' | 'map' | 'play' | 'pause' | 'keys' | 'results' | 'unlock' | 'over';
 let scene: Scene = 'title', game: Game | null = null, stage: Stage | null = null, pick = 0, item = 0, t = 0, W = 1280, scale = 1, offX = 0, offY = 0, wipe = 0, wipeTo: (() => void) | null = null;
 /** First level in our suggested order that hasn't been cleaned yet, or -1. */
 const nextUp = () => levels.findIndex(l => !save.levels[l.id]);
@@ -78,8 +80,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padSta
 const pic = (c: HTMLCanvasElement, x: number, y: number, s: number, on = true) => { g.save(); if (!on) g.globalAlpha *= 0.28; g.drawImage(c, x - s / 2, y - s / 2, s, s); g.restore(); };
 
 function menu(items: [string, () => void][], x: number, y: number, w: number) {
-  if (input.pressed('down')) { item = (item + 1) % items.length; sound.fx('move'); }
-  if (input.pressed('up')) { item = (item + items.length - 1) % items.length; sound.fx('move'); }
+  if (input.pressed('navDown')) { item = (item + 1) % items.length; sound.fx('move'); }
+  if (input.pressed('navUp')) { item = (item + items.length - 1) % items.length; sound.fx('move'); }
   items.forEach(([s, fn], i) => { const by = y + i * 62; button(g, s, x - w / 2, by, w, 50, i === item); buttons.push({ x: x - w / 2, y: by, w, h: 50, hover: () => { item = i; }, go: fn }); });
   if (input.pressed('confirm')) { sound.fx('select'); items[item][1](); }
 }
@@ -129,16 +131,42 @@ function map(dt: number) {
   if (won === levels.length) label(g, gems === won ? 'Every single tooth is perfect!' : 'The whole mouth is clean!', W / 2, 108, 40, MINT);
   const up = nextUp(); if (up >= 0 && up !== pick) { const flip = mouth.teeth[SPOT[up]].upper, q = onScreen(mouth.spot(SPOT[up], 1.25)), y = q.y + (flip ? 1 : -1) * (12 + Math.sin(t * 4) * 4); g.save(); g.shadowColor = GOLD; g.shadowBlur = 14; g.fillStyle = GOLD; g.beginPath(); const s = flip ? -1 : 1; g.moveTo(q.x, y + 9 * s); g.lineTo(q.x - 11, y - 7 * s); g.lineTo(q.x + 11, y - 7 * s); g.fill(); g.restore(); label(g, 'Next', q.x, y - 20 * s, 17, GOLD); }
   // Left and right follow the arch; up and down swap between the arches.
-  const n = SPOT[pick], d = +input.pressed('right') - +input.pressed('left'); if (d) choose(SPOT.indexOf(Math.floor(n / 10) * 10 + (n % 10 + d + 10) % 10)); else if (input.pressed('up') && n > 9) choose(SPOT.indexOf(n - 10)); else if (input.pressed('down') && n < 10) choose(SPOT.indexOf(n + 10));
+  const n = SPOT[pick], d = +input.pressed('navRight') - +input.pressed('navLeft'); if (d) choose(SPOT.indexOf(Math.floor(n / 10) * 10 + (n % 10 + d + 10) % 10)); else if (input.pressed('navUp') && n > 9) choose(SPOT.indexOf(n - 10)); else if (input.pressed('navDown') && n < 10) choose(SPOT.indexOf(n + 10));
   if (input.pressed('confirm')) enter(pick); else if (input.pressed('back')) { scene = 'title'; item = 0; fresh = false; }
 }
 
 function shade(a: number) { g.fillStyle = `rgba(30,4,22,${a})`; g.fillRect(0, 0, W, VIEW_H); }
 function pause() {
-  game!.draw(g, false); shade(0.5); panel(g, W / 2 - 235, 62, 470, 590, 38, 0.86); label(g, 'Paused', W / 2, 114, 44);
-  menu([['Keep going', resume], ['Start again', () => go(() => open(pick))], ...soundItems(), [`Graphics: ${QUALITY[engine.level].toLowerCase()}`, () => { save.gfx = (engine.level + 2) % 3; engine.fixed = true; engine.setLevel(save.gfx); store(); }], ['Back to the map', () => go(toMap)]], W / 2, 158, 330);
-  label(g, `${Math.round(engine.fps)} frames a second`, W / 2, 548, 17);
-  const known = movesFor(ids); rich(g, `{jump} jump   {dash} dash   {splat} splat${known & 2 ? '   {shoot} shoot' : ''}`, W / 2, 600, 19, input.device); if (input.pressed('pause') || input.pressed('back')) resume();
+  game!.draw(g, false); shade(0.5); panel(g, W / 2 - 235, 36, 470, 646, 38, 0.86); label(g, 'Paused', W / 2, 84, 44);
+  menu([['Keep going', resume], ['Start again', () => go(() => open(pick))], ['Controls', () => { scene = 'keys'; row = slot = 0; note = ''; }], ...soundItems(), [`Graphics: ${QUALITY[engine.level].toLowerCase()}`, () => { save.gfx = (engine.level + 2) % 3; engine.fixed = true; engine.setLevel(save.gfx); store(); }], ['Back to the map', () => go(toMap)]], W / 2, 124, 330);
+  label(g, `${Math.round(engine.fps)} frames a second`, W / 2, 578, 17);
+  const known = movesFor(ids); rich(g, `{jump} jump   {dash} dash   {splat} splat${known & 2 ? '   {shoot} shoot' : ''}`, W / 2, 630, 19, input.device); if (input.pressed('pause') || input.pressed('back')) resume();
+}
+let row = 0, slot = 0, note = '', waiting = false;
+/** Every move, its keys and its PS5 button. Pick a key and press another to change it. */
+function keysScreen() {
+  const keys = save.keys!, done = () => { input.capture = null; waiting = false; scene = 'pause'; item = 2; }, changed = () => { input.bind(keys); showKeys(keys); store(); };
+  game!.draw(g, false); shade(0.55); const x = W / 2 - 400, y0 = 158, H = 43; panel(g, x, 28, 800, 664, 38, 0.92); label(g, 'Controls', W / 2, 74, 42); label(g, 'Keyboard', x + 420, 122, 18, GOLD, 'center', true, 500); label(g, 'PS5', x + 716, 122, 18, GOLD, 'center', true, 500);
+  const edit = () => { waiting = true; note = ''; input.capture = code => { waiting = false; if (code === 'Escape') return; if (reserved(code)) { note = 'That key is needed by the menus. Try another.'; sound.fx('stuck'); return; } bind(keys, BOUND[row].id, slot, code); changed(); sound.fx('checkpoint'); }; };
+  BOUND.forEach((b, i) => {
+    const y = y0 + i * H; if (i === row) { g.fillStyle = 'rgba(255,235,232,.09)'; g.beginPath(); g.roundRect(x + 24, y - 20, 752, 40, 20); g.fill(); } label(g, b.name, x + 48, y + 1, 21, i === row ? CREAM : SOFT, 'left', true, 500);
+    for (let j = 0; j < SLOTS; j++) {
+      const cx = x + 310 + j * 112, on = i === row && j === slot, k = keys[b.id][j]; g.save(); if (on) { g.shadowColor = MINT; g.shadowBlur = 14; g.strokeStyle = MINT; g.lineWidth = 2.5; } else { g.strokeStyle = 'rgba(255,225,220,.2)'; g.lineWidth = 1.5; } g.beginPath(); g.roundRect(cx - 50, y - 17, 100, 34, 17); g.stroke(); g.restore();
+      if (on && waiting) label(g, 'Press a key', cx, y + 1, 15, MINT); else if (k) keycap(g, keyName(k), cx, y, 17); else label(g, '+', cx, y, 19, 'rgba(255,225,220,.4)');
+      if (!waiting) buttons.push({ x: cx - 50, y: y - 17, w: 100, h: 34, hover: () => { row = i; slot = j; }, go: () => { row = i; slot = j; edit(); } });
+    }
+    rich(g, `{${b.pad}}`, x + 716, y, 18, 'pad');
+  });
+  const end: [string, () => void][] = [['Back to the original keys', () => { save.keys = defaults(); input.bind(save.keys); showKeys(save.keys); store(); note = 'All keys are back to how they started.'; }], ['Done', done]];
+  end.forEach(([s, fn], i) => { const r = BOUND.length + i, bx = x + 48 + i * 364; button(g, s, bx, 588, 340, 48, row === r); if (!waiting) buttons.push({ x: bx, y: 588, w: 340, h: 48, hover: () => { row = r; }, go: fn }); });
+  rich(g, note || (waiting ? 'Press the new key, or Esc to leave it as it is.' : row < BOUND.length ? '{ok} change    Delete removes    {back} done' : '{back} done'), W / 2, 556, 17, input.device, note ? GOLD : SOFT);
+  if (waiting) { if (input.device === 'pad' && input.pressed('back')) { waiting = false; input.capture = null; } return; }
+  const n = BOUND.length, go2 = (d: number) => { row = (row + d + n + 2) % (n + 2); sound.fx('move'); };
+  if (input.pressed('navDown')) go2(row === n ? 2 : 1); else if (input.pressed('navUp')) go2(row === n + 1 ? -2 : -1);
+  const d = +input.pressed('navRight') - +input.pressed('navLeft'); if (d) { if (row < n) slot = (slot + d + SLOTS) % SLOTS; else row = row === n ? n + 1 : n; sound.fx('move'); }
+  if (input.pressed('confirm')) { sound.fx('select'); if (row < n) edit(); else end[row - n][1](); }
+  else if (input.pressed('clear') && row < n) { if (unbind(keys, BOUND[row].id, slot)) { changed(); sound.fx('move'); } else { note = 'A move needs at least one key.'; sound.fx('stuck'); } }
+  else if (input.pressed('back') || input.pressed('pause')) done();
 }
 function resume() { scene = 'play'; sound.levels(); }
 function results(dt: number) {
@@ -199,6 +227,7 @@ function render(dt: number) {
     game!.update(dt, wipeTo ? { x: 0, y: 0, jump: false, jumpP: false, dashP: false, downP: false } : input.controls()); game!.draw(g);
     if (input.pressed('pause') && !game!.S.done && !wipeTo) { scene = 'pause'; item = 0; sound.levels(true); sound.fx('select'); } if (game!.over) { scene = 'over'; shown = 0; item = 0; sound.levels(true); sound.fx('over'); } else if (game!.finished > 1.5) finish();
   } else if (scene === 'pause') pause();
+  else if (scene === 'keys') keysScreen();
   else if (scene === 'unlock') unlock(dt);
   else if (scene === 'over') gameOver(dt);
   else results(dt);
