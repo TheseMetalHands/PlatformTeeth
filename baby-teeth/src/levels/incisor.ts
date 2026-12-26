@@ -67,7 +67,7 @@ export function incisor() {
   b.mover(171, 9, 177, 9, 3, 4.4); b.mover(184, 9, 184, 4, 3, 4.4, 0.5);
   b.mints(173, 7.4, 6);
   g.gap(18); g.step(-3).flat(6);              // x 194, y 6
-  b.checkpoint(191, 6);
+  b.checkpoint(194, 6);
   g.step(-4).flat(1);                         // x 195 wall top y 2
   b.hint(187, 1.4, 8, 'wall');
   g.step(1).flat(2);                          // x 197 y3
@@ -77,9 +77,10 @@ export function incisor() {
   b.zip(198.5, 0.8, 214, 8.6); b.mints(201, 3.2, 6, 2, 1);
   g.gap(16); g.step(8).flat(5);               // x 218, y 11
   g.up(1).flat(1);                            // x 221, y 10
-  b.gunk(214.5, 11, 217.5); b.bubble(207, 8.5); b.coin(207, 2.2);
+  b.gunk(217.6, 11, 221.4); b.bubble(207, 8.5); b.coin(207, 2.2);
   g.gap(4); g.step(1).flat(20);
   b.arc(221, 9, 4, 1.7);
+  b.life(62.6, 4.8);
   b.goalAt(231, 11);
   return b.build({ id: 'incisor', name: 'The Biting Edge', tooth: 'Central incisor', theme: 'incisor', blurb: 'A fast run along the edge of the front tooth.', par: 75, spot: 14 });
 }

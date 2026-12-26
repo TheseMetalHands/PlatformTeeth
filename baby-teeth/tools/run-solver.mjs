@@ -3,10 +3,10 @@
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import { cpus } from 'node:os';
-await build({ entryPoints: { solve: 'baby-teeth/tools/solve-cli.ts', polish: 'baby-teeth/tools/polish-check.ts', ids: 'baby-teeth/src/levels/index.ts' }, bundle: true, platform: 'node', format: 'esm', outdir: '.scratch', outExtension: { '.js': '.mjs' }, logLevel: 'warning' });
+await build({ entryPoints: { solve: 'baby-teeth/tools/solve-cli.ts', polish: 'baby-teeth/tools/polish-check.ts', place: 'baby-teeth/tools/placement-check.ts', ids: 'baby-teeth/src/levels/index.ts' }, bundle: true, platform: 'node', format: 'esm', outdir: '.scratch', outExtension: { '.js': '.mjs' }, logLevel: 'warning' });
 const { levels } = await import(new URL('../../.scratch/ids.mjs', import.meta.url));
 const ids = process.argv.length > 2 ? process.argv.slice(2) : levels.map(f => f().id);
-const jobs = ids.flatMap(id => ['solve', 'polish'].map(tool => ({ id, tool })));
+const jobs = [{ id: '', tool: 'place' }, ...ids.flatMap(id => ['solve', 'polish'].map(tool => ({ id, tool })))];
 let bad = 0;
 const run = ({ id, tool }) => new Promise(done => {
   let out = '';

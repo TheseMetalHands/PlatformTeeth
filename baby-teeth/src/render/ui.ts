@@ -28,7 +28,7 @@ export function star(g: G, x: number, y: number, r: number, lit: boolean) {
 }
 
 const GLYPH: Record<string, [keys: string, pad: string]> = {
-  move: ['← →', 'L'], jump: ['Space', 'cross'], dash: ['Shift', 'square'], splat: ['↓', 'L↓'], drop: ['↓ + Space', 'L↓ + cross'], pause: ['Esc', 'Options'], ok: ['Space', 'cross'], back: ['Esc', 'circle'], mute: ['M', ''],
+  move: ['← →', 'L'], jump: ['Space', 'cross'], shoot: ['F', 'circle'], dash: ['Shift', 'square'], splat: ['↓', 'L↓'], drop: ['↓ + Space', 'L↓ + cross'], pause: ['Esc', 'Options'], ok: ['Space', 'cross'], back: ['Esc', 'circle'], mute: ['M', ''],
 };
 function chip(g: G, name: string, dev: Device, x: number, y: number, size: number, draw: boolean): number {
   const t = GLYPH[name][dev === 'keys' ? 0 : 1];

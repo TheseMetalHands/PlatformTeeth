@@ -56,7 +56,7 @@ export function toffee() {
   g.toffee(7).step(-2).toffee(5).step(-2).flat(5);    // x 171, y 5
   b.gunk(155, 9, 160); b.gunk(162, 7, 165); b.checkpoint(168, 5); b.coin(163.5, 3.2);
   g.gap(6).step(6).flat(2).toffee(4).flat(13);
-  b.crust(178, 11, 184); b.goalAt(191, 11);
+  b.crust(178, 11, 184); b.life(24, 2.9); b.goalAt(191, 11);
   return b.build({ id: 'toffee', name: 'Toffee Trouble', tooth: 'Lower central incisor', theme: 'incisor', blurb: 'Sticky toffee! Splat it off to get your jump back.', par: 80, spot: 13, mood: 'candy' });
 }
 
@@ -84,7 +84,7 @@ export function gobstopper() {
   g.gap(3).step(2).flat(8);                       // x 194..202, y 9
   b.gobstopper(20, -4, 199, 238);
   g.gap(5).step(1).flat(5).step(-3).flat(4); b.crust(208, 10, 211); b.arc(201.6, 8, 5.6, 1.7); b.heart(214, 6);     // x 216, y 7
-  g.step(3).flat(16); b.coin(210, 5); b.goalAt(226, 10);
+  g.step(3).flat(16); b.coin(210, 5); b.life(205, 3.8); b.goalAt(226, 10);
   return b.build({ id: 'gobstopper', name: 'Gobstopper Run', tooth: 'Lower lateral incisor', theme: 'incisor', blurb: 'It is huge, it is rolling, and it is right behind you.', par: 60, spot: 16, mood: 'ember', tune: 'rush' });
 }
 
@@ -99,7 +99,7 @@ export function frost() {
   g.gap(8).step(1).flat(7); b.arc(46.5, 13.6, 9, 2.6, 7); b.checkpoint(57, 16); // x 55..62, y 16
   g.step(-3).flat(2).step(-3).flat(6); b.bug(65, 8, 69); b.coin(63, 9.4);     // x 70, y 10
   x = g.x; g.down(2).up(2).down(2).up(2); b.ice(x, 10, g.x - x); b.mints(71, 9.6, 4, 1, 0.5); b.mints(79, 9.6, 4, 1, 0.5); // x 86, y 10
-  b.crust(73, 12, 75.6); b.crust(81, 12, 83.6); g.flat(3);
+  b.bug(72.6, 10.2, 75.4, 0.4); b.bug(80.6, 10.2, 83.4, 0.4); g.flat(3);
   b.crumble(90, 10, 2); b.crumble(93, 11, 2); b.crumble(96, 12, 2); b.mints(90.6, 9, 5, 1.6, 0.4);
   g.gap(10).step(3).flat(7); b.checkpoint(101, 13); b.sour(105, 13, -1, 2.2);       // x 99..106, y 13
   b.brush(103, 13, 2, 1350); g.step(-7).flat(5); b.mints(103.9, 9, 4, 0, -1.4);         // y 6 to x 111
@@ -110,7 +110,7 @@ export function frost() {
   b.bug(150, 9.8, 155); b.bug(160, 9, 165); b.mints(147, 10.6, 4); b.mints(157, 10.6, 3); b.mints(167, 9.6, 3); b.heart(163, 7.4);
   b.rope(176.5, 3, 6, 0.85, 2.8); b.mints(175, 10, 4);
   g.gap(11).flat(4); b.checkpoint(184, 11); x = g.x; g.down(5).flat(3); b.ice(x, 11, 4); b.ice(x + 4, 13, 4); b.ice(x + 8, 15, 5); b.mints(187, 11, 9, 1, 0.5); // x 199, y 16
-  g.gap(8).step(-1).flat(17); b.arc(198, 14.4, 10, 2.6, 7); b.coin(203, 18.6); b.ledge(202, 20, 3); b.bubble(205.6, 18.4); b.goalAt(217, 15);
+  g.gap(8).step(-1).flat(17); b.arc(198, 14.4, 10, 2.6, 7); b.coin(203, 18.6); b.ledge(202, 20, 3); b.bubble(205.6, 18.4); b.life(58, 9.8); b.goalAt(217, 15);
   return b.build({ id: 'frost', name: 'Ice Lolly Slide', tooth: 'Upper lateral incisor', theme: 'incisor', blurb: 'Slippery frost, steep slopes and enormous jumps.', par: 65, spot: 3, mood: 'frost' });
 }
 
@@ -122,7 +122,7 @@ export function yawn() {
   b.gunk(27, 11, 31); g.step(-2).flat(3);                      // x 35, y 9
   b.hint(33, 4, 9, 'headwind'); b.wind(34, 0, 13, 16, -300, 4, 0.5); g.gap(6).flat(3).gap(5).flat(5); b.checkpoint(51, 9);     // x 41..44, 49..54
   b.mints(35.6, 7.6, 5); b.mints(44.5, 7.6, 4); b.coin(42.5, 4.6);
-  g.up(1).flat(5); b.crust(55, 8, 59);                         // x 61, y 8
+  g.up(1).flat(5); b.crust(56.4, 8, 60.4);                         // x 61, y 8
   b.wind(60, 0, 24, 16, 300, 4.4, 0.6, 0.2); b.crumble(65, 9, 2); b.crumble(73, 10, 2); b.mints(62, 7, 4); b.mints(68, 7.8, 4); b.mints(76, 8.6, 4);
   g.gap(20).step(3).flat(8); b.checkpoint(83, 11); b.sour(88, 11, -1, 2.4);            // x 81..89, y 11
   // Shelter behind walls while it blows
@@ -135,7 +135,7 @@ export function yawn() {
   g.gap(22).step(-1).flat(7); b.gunk(144.6, 10, 149); b.heart(148, 9);                // x 143..150, y 10
   b.wind(149, 0, 25, 18, 360, 4, 0.55, 0.4); b.mover(153, 10, 158, 8, 3, 4.6); b.mover(166, 7, 161, 10, 3, 4.6); b.mints(153, 7.6, 6, 2.4, -0.2);
   g.gap(22).flat(6); b.checkpoint(174, 10); b.coin(163, 4);               // x 172..178, y 10
-  b.wind(178, 0, 9, 18, -340, 3.6, 0.5); g.gap(6).step(1).flat(16); b.arc(177, 9, 7, 2, 6); b.bug(188, 8.6, 191); b.goalAt(195, 11);
+  b.wind(178, 0, 9, 18, -340, 3.6, 0.5); g.gap(6).step(1).flat(16); b.arc(177, 9, 7, 2, 6); b.bug(188, 8.6, 191); b.life(86, 4.8); b.goalAt(195, 11);
   return b.build({ id: 'yawn', name: 'The Big Yawn', tooth: 'Upper central incisor', theme: 'incisor', blurb: 'Time your jumps with every sleepy breath.', par: 75, spot: 4, mood: 'violet' });
 }
 
@@ -156,7 +156,7 @@ export function wobbly() {
   b.mover(131, 8, 131, 14, 3, 4); b.ledge(136, 14, 3); b.mover(141, 14, 141, 8, 3, 4); b.mints(137.5, 12.6, 1); b.coin(137.5, 17.6); b.bubble(135, 18.6); b.bubble(139.6, 17); b.mints(132.5, 9, 3, 0, 2);
   g.gap(16).flat(5); b.crust(147.4, 8, 150); b.checkpoint(147, 8);           // x 146..151, y 8
   b.crumble(152.5, 8, 2); b.mover(156, 9, 161, 6, 3, 4); b.crumble(165.5, 7, 2); b.mover(169, 8, 174, 10, 3, 4, 0.5); b.crumble(178.5, 10, 2); b.mints(153, 6.6, 9, 3, 0.3); b.bug(164, 3.8, 168);
-  g.gap(31).step(3).flat(18); b.gunk(184, 11, 188); b.goalAt(193, 11);
+  g.gap(31).step(3).flat(18); b.gunk(184, 11, 188); b.life(31, 4.8); b.goalAt(193, 11);
   return b.build({ id: 'wobbly', name: 'Wobbly Tooth', tooth: 'Upper central incisor', theme: 'incisor', blurb: 'This one is ready for the tooth fairy. Keep moving.', par: 80, spot: 5 });
 }
 
@@ -165,7 +165,7 @@ export function night() {
   const { b, g } = open(204);
   g.flat(9).down(1).flat(5); b.hint(5, 7, 10, 'night'); b.mints(8, 10.8, 6); b.gunk(12, 13, 15);     // x 16, y 13
   g.step(-3).flat(4).step(-3).flat(5); b.bug(20, 4.4, 24); b.mints(17, 8.8, 3); b.mints(21, 5.8, 3);     // x 25, y 7
-  g.gap(4).step(2).flat(4).down(1).flat(4); b.crust(33.6, 10, 36.6); b.arc(24.6, 6, 4.8, 1.6);        // x 39, y 10
+  g.gap(4).step(2).flat(4).down(1).flat(4); b.crust(35.4, 10, 38.4); b.arc(24.6, 6, 4.8, 1.6);        // x 39, y 10
   b.spikes(39, 11, 5); g.step(2).flat(5).step(-2).flat(6); b.mints(39.5, 8, 5); b.checkpoint(46, 10);   // pit of spikes, x 50, y 10
   b.sour(49, 10, -1, 2.6);
   line(b, 49, 6.8, 15, 3); b.coin(57, 5); b.bubble(53, 6.2);
@@ -181,6 +181,6 @@ export function night() {
   g.gap(11).step(-3).flat(6); b.heart(157, 7);                      // x 156..162, y 8
   b.bubble(164.5, 8.4); b.bubble(168.5, 9.4); b.coin(166.5, 12.6); b.bubble(166.5, 14.4); b.mints(164.5, 6.4, 2, 4, 1);
   g.gap(10).step(2).flat(5); b.checkpoint(174, 10);     // x 172..177, y 10
-  g.up(1).flat(4).gap(4).flat(3).gap(4).step(1).flat(14); b.gunk(180, 9, 182.6); b.bug(188, 6.4, 188, 0.8); b.arc(182.6, 8, 4.8, 1.6); b.arc(189.6, 8, 4.8, 1.6); b.goalAt(200, 10);
+  g.up(1).flat(4).gap(4).flat(3).gap(4).step(1).flat(14); b.gunk(180, 9, 182.6); b.bug(188, 6.4, 188, 0.8); b.arc(182.6, 8, 4.8, 1.6); b.arc(189.6, 8, 4.8, 1.6); b.life(48, 3.8); b.goalAt(200, 10);
   return b.build({ id: 'night', name: 'Lights Out', tooth: 'Upper lateral incisor', theme: 'incisor', blurb: 'A mouth at midnight. Squirt glows, so follow the shine.', par: 75, spot: 6, mood: 'night', tune: 'night', dark: true });
 }

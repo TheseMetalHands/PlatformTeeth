@@ -39,7 +39,7 @@ export interface Bubble { x: number; y: number; r: number; }
 export interface Brush { x: number; y: number; w: number; power: number; }
 export interface Zip { x1: number; y1: number; x2: number; y2: number; }
 export interface Rope { x: number; y: number; len: number; amp: number; period: number; phase: number; }
-export interface Pickup { kind: 'mint' | 'coin' | 'heart'; x: number; y: number; }
+export interface Pickup { kind: 'mint' | 'coin' | 'heart' | 'life'; x: number; y: number; }
 export interface Core { x: number; y: number; }
 export interface Checkpoint { x: number; y: number; }
 export interface Hint { x: number; y: number; w: number; text: string; }
@@ -146,6 +146,8 @@ export class LevelBuilder {
     for (let i = 0; i < n; i++) { const k = i / (n - 1); this.mint(x + w * k, y - h * 4 * k * (1 - k)); }
   }
   coin(x: number, y: number) { this.pickups.push({ kind: 'coin', x: x * T, y: y * T }); }
+  /** An extra life. Each can be found once per game, and most need a move learned later. */
+  life(x: number, y: number) { this.pickups.push({ kind: 'life', x: x * T, y: y * T }); }
   heart(x: number, y: number) { this.pickups.push({ kind: 'heart', x: x * T, y: y * T }); }
 
   build(meta: Meta): Level {

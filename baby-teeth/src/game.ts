@@ -1,6 +1,7 @@
 // One play-through of a level: runs the sim, turns its events into feel, and draws the world.
 import { Level, T } from './level';
 import { Controls, DT, Ev, HEIGHT, MAX_HP, SimState, gateOpen, newState, step } from './sim';
+import { MINTS_PER_LIFE, save, store } from './save';
 import { Sound } from './audio';
 import { Input } from './input';
 import { HeroRig } from './render/hero';
@@ -18,10 +19,13 @@ export class Game {
   private cam = { x: 0, y: 0, look: 0 }; private t = 0;
   private frameDt = 0; private grimeAt: { x: number; y: number } | null = null; private grimeWait = 0; private brushHit: number[] = [];
   private hintKey = ''; private hintA = 0; mints = 0; mintTotal: number; coinIds: number[];
+  /** The last life has gone. */
+  over = false; private lifeFlash = 0;
   finished = 0; private lastClean = 0; private banner = 2.6;
 
-  constructor(public L: Level, private sound: Sound, private input: Input, private w: number, private stage: Stage, private icons: Icons) {
-    this.S = newState(L); 
+  constructor(public L: Level, private sound: Sound, private input: Input, private w: number, private stage: Stage, private icons: Icons, moves = 0) {
+    this.S = newState(L, moves);
+    if (save.found.includes(L.id)) L.pickups.forEach((p, i) => { if (p.kind === 'life') this.S.taken[i] = 1; });
     this.mintTotal = L.pickups.filter(p => p.kind === 'mint').length;
     this.coinIds = L.pickups.map((p, i) => (p.kind === 'coin' ? i : -1)).filter(i => i >= 0);
     this.rig.reset(this.S.p); this.px = this.S.p.x; this.py = this.S.p.y; this.snapCam();
@@ -32,21 +36,23 @@ export class Game {
   get stars() { return 1 + +(this.polish >= POLISH_GOAL) + +this.coins.every(Boolean); }
 
   tick(c: Controls) {
-    const ev: Ev[] = []; const p = this.S.p;
+    if (this.over) return;
+    const ev: Ev[] = [], p = this.S.p, faints = this.S.faints;
     this.px = p.x; this.py = p.y;
     step(this.L, this.S, c, ev);
     if (Math.hypot(p.x - this.px, p.y - this.py) > 60) { this.px = p.x; this.py = p.y; }
     for (const e of ev) this.react(e);
+    if (this.S.faints > faints) { save.lives = Math.max(0, save.lives - 1); this.lifeFlash = 1.5; store(); if (!save.lives) this.over = true; else this.fx.text(p.x, p.y - 90, save.lives === 1 ? 'Last life!' : `${save.lives} lives left`, '#ffb0a8'); }
   }
   update(dt: number, c: Controls) {
-    this.t += dt; this.banner -= dt; this.frameDt = dt;
-    if (this.freeze > 0) { this.freeze -= dt; if (c.jumpP || c.dashP || c.downP) this.tick(c); }
+    this.lifeFlash -= dt; this.t += dt; this.banner -= dt; this.frameDt = dt;
+    if (this.freeze > 0) { this.freeze -= dt; if (c.jumpP || c.dashP || c.downP || c.shootP) this.tick(c); }
     else {
       this.acc = Math.min(this.acc + dt, 0.06);
       let first = true;
       // A press must reach the sim even on a frame too short for a full tick.
-      if (this.acc < DT && (c.jumpP || c.dashP || c.downP)) this.acc = DT;
-      while (this.acc >= DT) { this.tick(first ? c : { ...c, jumpP: false, dashP: false, downP: false }); first = false; this.acc -= DT; }
+      if (this.acc < DT && (c.jumpP || c.dashP || c.downP || c.shootP)) this.acc = DT;
+      while (this.acc >= DT) { this.tick(first ? c : { ...c, jumpP: false, dashP: false, downP: false, shootP: false }); first = false; this.acc -= DT; }
     }
     const p = this.S.p;
     this.rig.update(p, dt); this.fx.update(dt);
@@ -62,10 +68,17 @@ export class Game {
     this.hintA += ((h && !this.S.bossOn ? 1 : 0) - this.hintA) * Math.min(1, dt * 9);
   }
 
+  private gainLife(x: number, y: number) { save.lives++; this.lifeFlash = 1.5; this.fx.text(x, y - 60, 'Extra life!', '#8ff5e6'); this.fx.sparkle(x, y, 24, 140, '#b8fff6'); this.fx.ring(x, y, 130, '#b8fff6', 0.5); this.sound.fx('life'); this.input.rumble(0.4, 200); store(); }
+
   private react(e: Ev) {
     const { fx, sound, rig, input } = this;
     switch (e.k) {
       case 'jump': case 'walljump': rig.squash(4.2); fx.puff(e.x, e.y, 5, e.k === 'walljump' ? -(e.v ?? 0) : 0); sound.fx(e.k); break;
+      case 'doublejump': rig.squash(5); fx.ring(e.x, e.y, 62, '#b8fff6', 0.3); fx.puff(e.x, e.y, 8); fx.burst(e.x, e.y, 8, ['#fff', '#2fd0c5', '#ff6f73'], 170, -60, 5); sound.fx(e.k); break;
+      case 'glide': fx.puff(e.x, e.y - 30, 5); sound.fx(e.k); break;
+      case 'shoot': rig.squash(-2); fx.puff(e.x, e.y, 3, e.v ?? 0); sound.fx(e.k); break;
+      case 'blobhit': fx.burst(e.x, e.y, 12, ['#fff', '#2fd0c5', '#fff', '#ff6f73'], 210, 90, 6); sound.fx(e.k); break;
+      case 'ping': fx.burst(e.x, e.y, 6, ['#fff', '#d9a873'], 200, 80, 4); sound.fx(e.k); break;
       case 'splatjump': rig.squash(7); fx.ring(e.x, e.y, 80, '#b8fff6'); fx.puff(e.x, e.y, 10); sound.fx(e.k); break;
       case 'land': if ((e.v ?? 0) > 260) { rig.squash(-Math.min(6, (e.v ?? 0) / 150)); fx.puff(e.x, e.y, 5); sound.fx('land'); } break;
       case 'dash': fx.puff(e.x, e.y + 14, 7, -(e.v ?? 1)); sound.fx('dash'); input.rumble(0.25, 70); break;
@@ -86,7 +99,8 @@ export class Game {
         break;
       case 'pickup': {
         const k = this.L.pickups[e.i].kind;
-        if (k === 'mint') { this.mints++; fx.sparkle(e.x, e.y, 3, 26, '#d8fff2'); }
+        if (k === 'mint') { this.mints++; fx.sparkle(e.x, e.y, 3, 26, '#d8fff2'); if (++save.mints >= MINTS_PER_LIFE) { save.mints -= MINTS_PER_LIFE; this.gainLife(e.x, e.y); } }
+        else if (k === 'life') { save.found.push(this.L.id); this.gainLife(e.x, e.y); break; }
         else if (k === 'coin') { fx.sparkle(e.x, e.y, 14, 90, '#ffe88a'); fx.ring(e.x, e.y, 90, '#ffe88a'); fx.text(e.x, e.y - 40, `Fairy coin ${this.coins.filter(Boolean).length}/3`, '#ffe88a'); this.freeze = 0.05; }
         else fx.ring(e.x, e.y, 60, '#ff9fa0');
         sound.fx(k); break;
@@ -94,7 +108,7 @@ export class Game {
       case 'pop': fx.burst(e.x, e.y, 10, ['#d8f7ff', '#8fe3ff'], 230, 40, 5, 300); fx.ring(e.x, e.y, 55, '#d8f7ff', 0.25); rig.squash(5); sound.fx('pop'); break;
       case 'crumble': fx.burst(e.x, e.y + 14, 6, ['#e0a35c', '#a5672f'], 90, 0, 4); sound.fx('crumble'); break;
       case 'break': fx.burst(e.x, e.y + 16, 30, ['#b98352', '#6d4030', '#d9a873'], 380, 160, 10); fx.shake = 13; sound.fx('break'); break;
-      case 'checkpoint': fx.sparkle(e.x, e.y - 50, 10, 70); fx.text(e.x, e.y - 105, 'Rinse!', '#b8fff6'); sound.fx('checkpoint'); break;
+      case 'checkpoint': store(); fx.sparkle(e.x, e.y - 50, 10, 70); fx.text(e.x, e.y - 105, 'Rinse!', '#b8fff6'); sound.fx('checkpoint'); break;
       case 'fill': { const n = this.S.filled.filter(Boolean).length; fx.burst(e.x, e.y - 10, 30, ['#fff', '#2fd0c5', '#ff6f73'], 420, 260, 10); fx.sparkle(e.x, e.y - 20, 18, 150); fx.text(e.x, e.y - 90, `Cavity filled! ${n}/${this.L.cores.length}`); fx.shake = 12; sound.fx('fill'); input.rumble(0.8, 300); break; }
       case 'drain': fx.text(e.x, e.y - 90, 'The soda is draining away', '#ffd9a0'); sound.fx('soda'); break;
       case 'stuck': fx.burst(e.x, e.y, 5, ['#a8571c', '#e09a4a'], 120, 60, 5); sound.fx('stuck'); break;
@@ -109,14 +123,14 @@ export class Game {
       }
       case 'gate': fx.text(this.S.p.x, this.S.p.y - 140, 'The golden brush is free!', '#ffe88a'); sound.fx('gate'); break;
       case 'soda': fx.shake = 16; sound.fx('soda'); input.rumble(0.6, 700); break;
-      case 'goal': fx.sparkle(e.x, e.y - 50, 40, 220, '#ffe88a'); fx.ring(e.x, e.y - 40, 190, '#fff', 0.6); fx.burst(e.x, e.y - 50, 40, ['#ff6f73', '#2fd0c5', '#ffcf3a', '#fff'], 480, 260, 8, 700); sound.fx('goal'); input.rumble(0.5, 400); break;
+      case 'goal': store(); fx.sparkle(e.x, e.y - 50, 40, 220, '#ffe88a'); fx.ring(e.x, e.y - 40, 190, '#fff', 0.6); fx.burst(e.x, e.y - 50, 40, ['#ff6f73', '#2fd0c5', '#ffcf3a', '#fff'], 480, 260, 8, 700); sound.fx('goal'); input.rumble(0.5, 400); break;
     }
   }
 
   private target() {
-    const p = this.S.p, L = this.L, clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
+    const p = this.S.p, L = this.L, clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v))), sky = T * 7;   // the camera may rise above the level so high spots stay near the middle
     const b = L.boss, arena = b && this.S.bossOn && this.S.bossHp > 0 ? clamp((b.x + b.x2) / 2 - this.w / 2, L.w * T, this.w) : null;   // keep the whole fight in view
-    return { x: arena ?? clamp(p.x + this.cam.look - this.w / 2, L.w * T, this.w), y: clamp(p.y - VIEW_H * (L.theme === 'canine' ? 0.62 : 0.58), L.h * T, VIEW_H) };
+    return { x: arena ?? clamp(p.x + this.cam.look - this.w / 2, L.w * T, this.w), y: clamp(p.y - VIEW_H * (L.theme === 'canine' ? 0.62 : 0.58) + sky, L.h * T + sky, VIEW_H) - sky };
   }
   private snapCam() { const q = this.target(); this.cam.x = q.x; this.cam.y = q.y; }
   private moveCam(dt: number) {
@@ -146,9 +160,10 @@ export class Game {
 
   private hud(g: CanvasRenderingContext2D, hx: number, hy: number, at: (x: number, y: number) => { x: number; y: number }) {
     const { S, L, w, icons } = this, pic = (c: HTMLCanvasElement, x: number, y: number, s: number, on = true) => { g.save(); if (!on) { g.globalAlpha *= 0.3; } g.drawImage(c, x - s / 2, y - s / 2, s, s); g.restore(); };
-    panel(g, 22, 18, 344, 58, 29, 0.5);
-    for (let i = 0; i < MAX_HP; i++) pic(icons.tube, 52 + i * 33, 47, 50, i < S.p.hp);
-    this.coins.forEach((c, i) => pic(icons.coin, 172 + i * 37, 47, 42, c)); pic(icons.mint, 293, 47, 36); label(g, `${this.mints}`, 313, 49, 25, CREAM, 'left');
+    panel(g, 22, 18, 446, 58, 29, 0.5);
+    const beat = 1 + Math.max(0, this.lifeFlash) * 0.25 * Math.abs(Math.sin(this.t * 9)); pic(icons.life, 54, 45, 52 * beat); label(g, `×${save.lives}`, 74, 49, 25, save.lives === 1 ? '#ff9a90' : CREAM, 'left');
+    for (let i = 0; i < MAX_HP; i++) pic(icons.tube, 136 + i * 33, 47, 50, i < S.p.hp);
+    this.coins.forEach((c, i) => pic(icons.coin, 254 + i * 37, 47, 42, c)); pic(icons.mint, 376, 47, 36); label(g, `${save.mints}`, 396, 49, 25, CREAM, 'left');
     // Polish meter
     const bw = 236, bx = w - bw - 96, f = this.polish, full = S.cleanCount === L.polishTotal; panel(g, bx - 22, 18, bw + 94, 58, 29, 0.5);
     g.save(); g.fillStyle = 'rgba(16,2,12,.55)'; g.beginPath(); g.roundRect(bx, 39, bw, 16, 8); g.fill(); g.clip(); g.fillStyle = 'rgba(214,168,40,.55)'; g.fillRect(bx, 39, bw, 16); const m = g.createLinearGradient(0, 39, 0, 55); m.addColorStop(0, '#ffffff'); m.addColorStop(0.55, '#c9fff6'); m.addColorStop(1, '#3fd9c8'); g.fillStyle = m; g.fillRect(bx, 39, bw * f, 16); g.restore();

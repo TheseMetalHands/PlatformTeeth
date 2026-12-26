@@ -33,7 +33,7 @@ export function bounce() {
 // The Soda Works: pools of fizz, crossed by cotton rolls and floss.
 export function works() {
   const b = crown(122, 60, 16, 3, 12, 2, 16, 2);        // flats at 0, 32, 56, 84
-  b.startAt(60, Y); b.goalAt(68, Y); b.checkpoint(64, Y); b.hint(56, 11, 14, 'works');
+  b.startAt(60, Y); b.goalAt(68, Y); b.checkpoint(64, Y); b.life(104.4, 10.8); b.hint(56, 11, 14, 'works');
   b.gunk(34, 17, 38); b.bug(22, 10, 28); b.mints(45, 14, 5); b.mints(75, 14, 5); b.crust(87, 17, 92); b.mints(4, 16, 6);
   b.gunk(107, 17, 114); b.mints(106, 15.6, 6);
   // West works: two cotton rolls over a long pool
@@ -54,7 +54,7 @@ export function works() {
 export function mines() {
   const b = crown(116, 60, 12, 2, 14, 2, 18, 2, 14, 2);        // flats at 0, 24, 46, 72, 94
   b.startAt(50, Y); b.goalAt(60, Y); b.checkpoint(56, Y); b.hint(46, 11, 14, 'mines');
-  b.toffee(26, 17, 6); b.toffee(73, 17, 6); b.gunk(4, 17, 10); b.bug(38, 12, 42); b.mints(38, 13.6, 4); b.mints(65, 13.6, 4); b.crust(99, 17, 105);
+  b.toffee(26, 17, 6); b.toffee(73, 17, 6); b.gunk(4, 17, 10); b.bug(38, 12, 42); b.mints(38, 13.6, 4); b.mints(65, 13.6, 4); b.life(64, 10.8); b.crust(98.4, 15, 101.6);
   // West seam
   b.clear(33, 17, 4, 5); b.tartar(33, 17, 4, 1); b.clear(8, 21, 30, 6); b.toffee(26, 27, 7); b.gunk(18, 27, 24); b.mints(20, 25.6, 6); rungs(b, 33, 27, 19); b.checkpoint(37, 27);
   b.clear(8, 27, 4, 6); b.tartar(8, 27, 4, 1); b.clear(4, 32, 26, 7); b.toffee(6, 39, 6); b.toffee(14, 39, 6); b.crust(13, 39, 19); b.fill(22, 36, 8, 3); b.core(27, 36); b.mints(8, 37.6, 6, 2, 0);
@@ -72,8 +72,8 @@ export function mines() {
 // Fizz Chambers: fountains lift you between the caves.
 export function chambers() {
   const b = crown(118, 62, 14, 3, 14, 2, 16, 3, 14, 2);        // flats at 0, 28, 50, 80, 102
-  b.startAt(54, Y); b.goalAt(62, Y); b.checkpoint(58, Y); b.hint(50, 11, 14, 'chambers');
-  b.gunk(30, 17, 34); b.bug(18, 9.6, 24); b.mints(42, 14, 4); b.mints(70, 13.4, 4); b.gunk(82, 17, 87); b.crust(104, 17, 110);
+  b.startAt(56.6, Y); b.goalAt(66, Y); b.checkpoint(59, Y); b.life(98, 10.8); b.hint(50, 11, 14, 'chambers');
+  b.gunk(30, 17, 34); b.bug(18, 9.6, 24); b.mints(42, 14, 4); b.mints(70, 13.4, 4); b.gunk(78.4, 14, 81.6); b.crust(106.4, 15, 109.6);
   // West: one tall chamber with fountains on a rhythm
   b.clear(36, 17, 3, 14); b.clear(6, 24, 33, 7); b.fountain(36, 31, 3, 15, 4, 0.75); b.mints(37.5, 28, 5, 0, -2.4); b.checkpoint(33, 31); b.spikes(20, 30, 8); b.fountain(22, 30, 3, 4, 2.6, 0.55); b.mints(20, 26.4, 5, 2, 0); b.bug(12, 28, 18);
   b.clear(6, 31, 4, 12); b.fountain(6, 43, 4, 13, 3.6, 0.7); b.clear(6, 37, 24, 6); b.crust(14, 43, 20); b.sour(28, 43, -1, 2.4); b.core(25, 43); b.mints(12, 41.6, 6, 2, 0); b.coin(29, 39); b.ledge(26, 40, 4); b.coin(7.4, 25.6);
@@ -90,8 +90,8 @@ export function chambers() {
 // Floss Works: huge caves strung with lines and loops.
 export function lines() {
   const b = crown(124, 62, 14, 2, 14, 3, 16, 3, 14, 2);        // flats at 0, 26, 50, 82, 108
-  b.startAt(54, Y); b.goalAt(64, Y); b.checkpoint(58, Y); b.hint(50, 11, 16, 'lines');
-  b.gunk(28, 17, 32); b.bug(42, 10, 47); b.mints(42, 13, 4); b.mints(74, 13, 4); b.crust(85, 17, 90); b.mints(16, 14.4, 5); b.gunk(111, 17, 118);
+  b.startAt(56.6, Y); b.goalAt(66, Y); b.checkpoint(59, Y); b.hint(50, 11, 16, 'lines');
+  b.gunk(28, 17, 32); b.bug(42, 10, 47); b.mints(42, 13, 4); b.mints(74, 13, 4); b.crust(78.4, 14, 81.6); b.mints(16, 14.4, 5); b.gunk(114.4, 17, 118);
   // West: one long line down, two loops back
   b.clear(35, 17, 4, 9); b.clear(4, 24, 35, 16); b.fill(33, 26, 6, 3); b.checkpoint(37, 26); rungs(b, 35, 26, 18); b.zip(32.4, 23.4, 13, 33); b.mints(29, 26.2, 6, -2.8, 1.39);
   b.fill(4, 37, 9, 3); b.core(8, 37); b.spikes(13, 39, 20); b.rope(18, 29, 5.6, 0.95, 2.6); b.rope(26, 26.6, 5.6, 0.95, 2.6, 0.5); b.brush(11, 37, 2, 900); b.coin(6, 27); b.ledge(4, 34, 3); b.ledge(6, 31, 3); b.ledge(4, 28.4, 3); b.ledge(4, 28, 3); b.bug(19, 26, 25); b.bubble(17, 36); b.bubble(22, 35); b.bubble(27, 34); b.ledge(30, 31, 3);
@@ -108,8 +108,8 @@ export function lines() {
 // Dark Decay: almost no light, tight tunnels and the meanest plaque.
 export function decay() {
   const b = crown(114, 60, 12, 2, 12, 2, 18, 2, 14, 2);        // flats at 0, 22, 42, 68, 90
-  b.startAt(46, Y); b.goalAt(56, Y); b.checkpoint(50, Y); b.hint(42, 11, 16, 'decay');
-  b.crust(24, 17, 27); b.bug(34, 11, 40); b.gunk(70, 17, 75); b.mints(35, 13.6, 4); b.mints(61, 13.6, 4); b.crust(93, 17, 99); b.mints(4, 16, 6);
+  b.startAt(48.6, Y); b.goalAt(58, Y); b.checkpoint(51, Y); b.life(62, 10.8); b.hint(42, 11, 16, 'decay');
+  b.crust(24, 17, 27); b.bug(34, 11, 40); b.gunk(70.4, 15, 73.6); b.mints(35, 13.6, 4); b.mints(61, 13.6, 4); b.crust(96.4, 15, 99.6); b.mints(4, 16, 6);
   // West tunnels
   b.clear(29, 17, 3, 11); rungs(b, 29, 28, 18, 1); b.clear(6, 24, 26, 4); b.checkpoint(27, 28); b.spikes(17, 27, 4); b.gunk(9, 28, 15); b.bug(17, 25.6, 21, 0.3); b.mints(16, 25, 6);
   b.clear(6, 28, 3, 10); b.ledge(6, 28, 3); b.ledge(6, 31, 2); b.ledge(7, 34, 2); b.clear(6, 34, 30, 4); b.crust(12, 38, 18); b.fill(21, 36, 2, 2); b.spikes(23, 37, 4); b.fill(27, 36, 2, 2); b.sour(33.6, 38, -1, 2.2); b.core(31.6, 38); b.checkpoint(10, 38); b.mints(12, 36.6, 5); b.coin(35, 35.6); b.coin(7, 25.4);

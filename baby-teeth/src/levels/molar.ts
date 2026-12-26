@@ -12,7 +12,7 @@ export function molar() {
   g.up(3).flat(5).down(3).flat(10);                  // x 63, y 17   crown groove 53..63
   g.up(3).flat(5).down(3).flat(9);                   // x 89, y 17
   g.up(2).flat(5).down(2).flat(17);                  // past the edge
-  b.startAt(55, 17); b.goalAt(60, 17);
+  b.startAt(55, 17); b.goalAt(60, 17); b.life(57, 10.8);
   b.hint(52, 11, 10, 'cavities');
   b.gunk(29, 17, 34); b.bug(20, 12, 24); b.mints(18, 14, 5); b.mints(43, 13, 4);
   b.gunk(81, 17, 87); b.bug(95, 12, 99); b.mints(70, 13, 4); b.mints(94, 14, 4);

@@ -6,7 +6,7 @@ import { Game, POLISH_GOAL, VIEW_H } from './game';
 import { CREAM, GOLD, MINT, SOFT, button, label, panel, rich, star, FONT } from './render/ui';
 import { HeroRig } from './render/hero';
 import { newState } from './sim';
-import { save, store } from './save';
+import { UNLOCKS, movesFor, restart, save, store, untold } from './save';
 import { Engine } from './gfx/engine';
 import { Mouth } from './gfx/mouth';
 import { Stage } from './gfx/stage';
@@ -19,12 +19,15 @@ sound.musicOn = save.music; sound.sfxOn = save.sfx;
 input.onFirstInput = () => sound.unlock();
 const levels = make.map(f => f()), SPOT = levels.map(l => l.spot);
 
-type Scene = 'title' | 'map' | 'play' | 'pause' | 'results';
+type Scene = 'title' | 'map' | 'play' | 'pause' | 'results' | 'unlock' | 'over';
 let scene: Scene = 'title', game: Game | null = null, stage: Stage | null = null, pick = 0, item = 0, t = 0, W = 1280, scale = 1, offX = 0, offY = 0, wipe = 0, wipeTo: (() => void) | null = null;
 /** First level in our suggested order that hasn't been cleaned yet, or -1. */
 const nextUp = () => levels.findIndex(l => !save.levels[l.id]);
 pick = Math.max(0, nextUp());
-let newBest = false, mouse = { x: 0, y: 0, nx: 0, ny: 0, click: false }, buttons: { x: number; y: number; w: number; h: number; go: () => void; hover: () => void }[] = [];
+const ids = levels.map(l => l.id);
+/** Teeth open one at a time; anything already cleaned stays open. */
+const locked = (i: number) => { const n = nextUp(); return n >= 0 && i > n && !save.levels[ids[i]]; };
+let shown = 0, learned: (typeof UNLOCKS)[number] | null = null, nope = 0, fresh = false, newBest = false, mouse = { x: 0, y: 0, nx: 0, ny: 0, click: false }, buttons: { x: number; y: number; w: number; h: number; go: () => void; hover: () => void }[] = [];
 
 // --- The mouth: map, title and level backdrop
 const mouth = new Mouth(engine.env, true), backdrop = new Mouth(engine.env, false), rig = new HeroRig(), model = newState(levels[0]).p, squirt = new Hero3();
@@ -32,7 +35,7 @@ squirt.root.traverse(o => { o.castShadow = true; }); const perch = new THREE.Gro
 const eye = new THREE.Vector3(0, 0.2, 25), aim = new THREE.Vector3(0, -0.1, 0), stand = new THREE.Vector3(); let hopT = 1, tip = 0; const hopFrom = new THREE.Vector3();
 function paintTeeth(dt: number) {
   mouth.teeth.forEach((q, i) => {
-    const lv = SPOT.indexOf(i), b = lv >= 0 ? save.levels[levels[lv].id] : undefined, to = scene === 'title' ? [0, 0, 0] : [0.85 * (1 - (b?.polish ?? 0)), 0, lv === pick ? 0.55 + Math.sin(t * 4) * 0.2 : b && b.polish >= 1 ? 0.16 : 0], k = Math.min(1, dt * 6 + 0.02);
+    const lv = SPOT.indexOf(i), b = lv >= 0 ? save.levels[levels[lv].id] : undefined, to = scene === 'title' ? [0, 0, 0] : [0.85 * (1 - (b?.polish ?? 0)), locked(lv) ? 0.72 : 0, lv === pick ? 0.55 + Math.sin(t * 4) * 0.2 : b && b.polish >= 1 ? 0.16 : 0], k = Math.min(1, dt * 6 + 0.02);
     q.grime.value += (to[0] - q.grime.value) * k; q.dim.value += (to[1] - q.dim.value) * k; q.lit.value += (to[2] - q.lit.value) * k; const s = lv === pick && scene === 'map' ? 1.07 : 1; q.holder.scale.lerp(new THREE.Vector3(s, s, s), k);
   });
 }
@@ -60,14 +63,14 @@ const hit = (b: { x: number; y: number; w: number; h: number }) => mouse.x > b.x
 document.addEventListener('visibilitychange', () => { if (document.hidden && scene === 'play') { scene = 'pause'; item = 0; sound.levels(true); } });
 
 function go(fn: () => void) { if (!wipeTo) { wipeTo = fn; wipe = 0.001; } }
-function open(i: number) { pick = i; hopT = 1; stage?.free(); stage = new Stage(levels[i], engine, backdrop); game = new Game(levels[i], sound, input, W, stage, icons); scene = 'play'; sound.play(levels[i].tune ?? levels[i].theme); sound.levels(); }
+function open(i: number) { if (locked(i)) return; pick = i; hopT = 1; stage?.free(); stage = new Stage(levels[i], engine, backdrop); game = new Game(levels[i], sound, input, W, stage, icons, movesFor(ids)); scene = 'play'; sound.play(levels[i].tune ?? levels[i].theme); sound.levels(); }
 function toMap() { stage?.free(); stage = null; game = null; scene = 'map'; hopT = 1; sound.play('menu'); sound.levels(); }
 function choose(i: number) { if (i === pick) return; hopFrom.copy(stand); hopT = 0; pick = i; sound.fx('move'); }
 
 function finish() {
-  const G = game!, id = G.L.id, old = save.levels[id]; newBest = !old || G.S.t < old.time;
+  const G = game!, id = G.L.id, old = save.levels[id]; newBest = !old || G.S.t < old.time; shown = 0;
   save.levels[id] = { time: Math.min(G.S.t, old?.time ?? 1e9), polish: Math.max(G.polish, old?.polish ?? 0), stars: Math.max(G.stars, old?.stars ?? 0), coins: G.coins.map((c, i) => c || !!old?.coins[i]) };
-  store(); scene = 'results'; item = 0;
+  learned = untold(ids); store(); scene = 'results'; item = 0;
 }
 const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 const pic = (c: HTMLCanvasElement, x: number, y: number, s: number, on = true) => { g.save(); if (!on) g.globalAlpha *= 0.28; g.drawImage(c, x - s / 2, y - s / 2, s, s); g.restore(); };
@@ -94,41 +97,67 @@ function logo(cx: number, cy: number, size: number) {
   }); g.restore();
 }
 function title(dt: number) {
+  const going = Object.keys(save.levels).length > 0; if (going) {
+    mouthScene(dt); logo(W / 2, 128, 158); label(g, 'The Baby Teeth', W / 2, 226, 34, GOLD, 'center', true, 500);
+    const start = (f: () => void) => () => { f(); sound.play('menu'); scene = 'map'; hopFrom.copy(stand); hopT = 0; learned = untold(ids); if (learned) teach(); };
+    menu(fresh ? [['Keep my progress', () => { fresh = false; item = 0; }], ['Erase it and start again', start(() => { restart(); fresh = false; pick = 0; })]] : [[`Continue: ${Object.keys(save.levels).length} of ${levels.length} teeth`, start(() => {})], ['New game', () => { fresh = true; item = 0; }]], W / 2, 560, 400);
+    return;
+  }
   mouthScene(dt); logo(W / 2, 128, 158); label(g, 'The Baby Teeth', W / 2, 226, 34, GOLD, 'center', true, 500);
   g.globalAlpha = 0.72 + Math.sin(t * 3.5) * 0.28; panel(g, W / 2 - 135, 640, 270, 52, 26); rich(g, '{ok}  to start', W / 2, 666, 23, input.device); g.globalAlpha = 1;
   if (input.pressed('confirm') || mouse.click) { sound.fx('select'); sound.play('menu'); scene = 'map'; hopFrom.copy(stand); hopT = 0; mouse.click = false; }
 }
+/** Opens a level from the map, or shakes the padlock. */
+function enter(i: number) { if (locked(i)) { nope = 0.4; sound.fx('stuck'); } else { sound.fx('select'); go(() => open(i)); } }
+function padlock(x: number, y: number, s: number) {
+  g.save(); g.translate(x, y); g.shadowColor = 'rgba(30,4,20,.6)'; g.shadowBlur = s * 0.4; g.lineCap = 'round'; g.lineWidth = s * 0.17; g.strokeStyle = '#e9d3c4'; g.beginPath(); g.arc(0, -s * 0.18, s * 0.27, Math.PI, 0); g.lineTo(s * 0.27, 0); g.moveTo(-s * 0.27, -s * 0.18); g.lineTo(-s * 0.27, 0); g.stroke();
+  const f = g.createLinearGradient(0, 0, 0, s * 0.6); f.addColorStop(0, '#ffd36b'); f.addColorStop(1, '#d98a1c'); g.fillStyle = f; g.beginPath(); g.roundRect(-s * 0.42, -s * 0.05, s * 0.84, s * 0.64, s * 0.14); g.fill(); g.shadowBlur = 0; g.fillStyle = '#5a2408'; g.beginPath(); g.arc(0, s * 0.2, s * 0.1, 0, 7); g.fill(); g.fillRect(-s * 0.045, s * 0.2, s * 0.09, s * 0.2); g.restore();
+}
 function map(dt: number) {
-  mouthScene(dt); SPOT.forEach((n, lv) => { const q = onScreen(mouth.spot(n, 0.6)); buttons.push({ x: q.x - 42, y: q.y - 42, w: 84, h: 84, hover: () => choose(lv), go: () => { sound.fx('select'); go(() => open(lv)); } }); });
-  const L = levels[pick], b = save.levels[L.id], px = W / 2 - 400, py = 604; panel(g, px, py, 800, 94, 30, 0.8); label(g, L.name, px + 34, py + 34, 28, CREAM, 'left'); const nameW = g.measureText(L.name).width + 10; label(g, L.blurb, px + 34, py + 66, 18, SOFT, 'left', true, 500);
+  nope = Math.max(0, nope - dt);
+  mouthScene(dt); SPOT.forEach((n, lv) => { const q = onScreen(mouth.spot(n, 0.6)); buttons.push({ x: q.x - 42, y: q.y - 42, w: 84, h: 84, hover: () => choose(lv), go: () => enter(lv) }); });
+  SPOT.forEach((n, lv) => { if (locked(lv)) { const q = onScreen(mouth.spot(n, 0.55)); padlock(q.x + (lv === pick ? Math.sin(nope * 50) * nope * 14 : 0), q.y, lv === pick ? 34 : 24); } });
+  const shut = locked(pick), L = levels[pick], b = save.levels[L.id], px = W / 2 - 400, py = 604; panel(g, px, py, 800, 94, 30, 0.8); label(g, L.name, px + 34, py + 34, 28, CREAM, 'left'); const nameW = g.measureText(L.name).width + 10; label(g, shut ? `Locked. Clean ${levels[nextUp()].name} first.` : L.blurb, px + 34, py + 66, 18, SOFT, 'left', true, 500);
   label(g, `${pick + 1} of ${levels.length}   ${L.tooth}`, px + 40 + nameW, py + 36, 17, GOLD, 'left', true, 500);
   for (let i = 0; i < 3; i++) { star(g, px + 548 + i * 34, py + 33, 14, !!b && i < b.stars); pic(icons.coin, px + 662 + i * 32, py + 33, 36, !!b?.coins[i]); } if (b && b.polish >= 1) pic(icons.gem, px + 764, py + 33, 42);
   label(g, b ? `Best ${clock(b.time)}   ${Math.floor(b.polish * 100)}% polished` : 'Not cleaned yet', px + 534, py + 67, 18, SOFT, 'left', true, 500);
   panel(g, 24, 20, 330, 48, 24, 0.55); rich(g, '{move} choose    {ok} play', 189, 45, 19, input.device);
   const all = Object.values(save.levels), won = levels.filter(l => save.levels[l.id]).length, gems = all.filter(l => l.polish >= 1).length;
-  panel(g, W - 304, 20, 280, 48, 24, 0.55); star(g, W - 274, 44, 13, true); label(g, `${all.reduce((n, l) => n + l.stars, 0)} of ${levels.length * 3}`, W - 252, 46, 20, CREAM, 'left'); pic(icons.gem, W - 134, 44, 36); label(g, `${gems} of ${levels.length}`, W - 112, 46, 20, CREAM, 'left');
+  panel(g, W - 390, 20, 366, 48, 24, 0.55); pic(icons.life, W - 360, 43, 44); label(g, `×${save.lives}`, W - 342, 46, 20, CREAM, 'left'); star(g, W - 274, 44, 13, true); label(g, `${all.reduce((n, l) => n + l.stars, 0)} of ${levels.length * 3}`, W - 252, 46, 20, CREAM, 'left'); pic(icons.gem, W - 134, 44, 36); label(g, `${gems} of ${levels.length}`, W - 112, 46, 20, CREAM, 'left');
   if (won === levels.length) label(g, gems === won ? 'Every single tooth is perfect!' : 'The whole mouth is clean!', W / 2, 108, 40, MINT);
   const up = nextUp(); if (up >= 0 && up !== pick) { const flip = mouth.teeth[SPOT[up]].upper, q = onScreen(mouth.spot(SPOT[up], 1.25)), y = q.y + (flip ? 1 : -1) * (12 + Math.sin(t * 4) * 4); g.save(); g.shadowColor = GOLD; g.shadowBlur = 14; g.fillStyle = GOLD; g.beginPath(); const s = flip ? -1 : 1; g.moveTo(q.x, y + 9 * s); g.lineTo(q.x - 11, y - 7 * s); g.lineTo(q.x + 11, y - 7 * s); g.fill(); g.restore(); label(g, 'Next', q.x, y - 20 * s, 17, GOLD); }
   // Left and right follow the arch; up and down swap between the arches.
   const n = SPOT[pick], d = +input.pressed('right') - +input.pressed('left'); if (d) choose(SPOT.indexOf(Math.floor(n / 10) * 10 + (n % 10 + d + 10) % 10)); else if (input.pressed('up') && n > 9) choose(SPOT.indexOf(n - 10)); else if (input.pressed('down') && n < 10) choose(SPOT.indexOf(n + 10));
-  if (input.pressed('confirm')) { sound.fx('select'); go(() => open(pick)); } else if (input.pressed('back')) scene = 'title';
+  if (input.pressed('confirm')) enter(pick); else if (input.pressed('back')) { scene = 'title'; item = 0; fresh = false; }
 }
 
 function shade(a: number) { g.fillStyle = `rgba(30,4,22,${a})`; g.fillRect(0, 0, W, VIEW_H); }
 function pause() {
   game!.draw(g, false); shade(0.5); panel(g, W / 2 - 235, 92, 470, 520, 38, 0.86); label(g, 'Paused', W / 2, 146, 44);
   menu([['Keep going', resume], ['Start again', () => go(() => open(pick))], ...soundItems(), ['Back to the map', () => go(toMap)]], W / 2, 196, 330);
-  rich(g, '{jump} jump   {dash} dash   {splat} splat', W / 2, 562, 19, input.device); if (input.pressed('pause') || input.pressed('back')) resume();
+  const known = movesFor(ids); rich(g, `{jump} jump   {dash} dash   {splat} splat${known & 2 ? '   {shoot} shoot' : ''}`, W / 2, 562, 19, input.device); if (input.pressed('pause') || input.pressed('back')) resume();
 }
 function resume() { scene = 'play'; sound.levels(); }
-function results() {
-  const next = nextUp(), G = game!, full = G.S.cleanCount === G.L.polishTotal; G.draw(g, false); shade(0.42); panel(g, W / 2 - 310, 58, 620, 604, 42, 0.86); label(g, full ? 'Perfect shine!' : 'Squeaky clean!', W / 2, 116, 50, MINT);
-  const since = G.finished - 1.5, rows: [string, boolean, string][] = [['Reached the golden brush', true, clock(G.S.t) + (newBest ? '   New best!' : '')], [`Polished ${POLISH_GOAL * 100}% of the tooth`, G.polish >= POLISH_GOAL, `${Math.floor(G.polish * 100)}%`], ['Found 3 fairy coins', G.coins.every(Boolean), `${G.coins.filter(Boolean).length} of 3`], ['Polished every last bit', full, full ? '100%' : `${G.L.polishTotal - G.S.cleanCount} spots left`]];
+function results(dt: number) {
+  shown += dt; const next = nextUp(), G = game!, full = G.S.cleanCount === G.L.polishTotal; G.draw(g, false); shade(0.42); panel(g, W / 2 - 310, 58, 620, 604, 42, 0.86); label(g, full ? 'Perfect shine!' : 'Squeaky clean!', W / 2, 116, 50, MINT);
+  const since = shown, rows: [string, boolean, string][] = [['Reached the golden brush', true, clock(G.S.t) + (newBest ? '   New best!' : '')], [`Polished ${POLISH_GOAL * 100}% of the tooth`, G.polish >= POLISH_GOAL, `${Math.floor(G.polish * 100)}%`], ['Found 3 fairy coins', G.coins.every(Boolean), `${G.coins.filter(Boolean).length} of 3`], ['Polished every last bit', full, full ? '100%' : `${G.L.polishTotal - G.S.cleanCount} spots left`]];
   rows.forEach(([s, ok, v], i) => {
+    if (ok && since >= i * 0.3 && since - dt < i * 0.3) sound.fx('mint');
     const y = 190 + i * 66, k = Math.max(0, Math.min(1, (since - i * 0.3) * 4)), r = 21 * (ok ? 1 + Math.sin(k * Math.PI) * 0.5 : 1); if (i < 3) star(g, W / 2 - 246, y, r, ok && k > 0); else pic(icons.gem, W / 2 - 246, y, 60 * (ok ? r / 21 : 1), ok && k > 0);
     label(g, s, W / 2 - 202, y - 11, 23, CREAM, 'left'); label(g, v, W / 2 - 202, y + 16, 18, SOFT, 'left', true, 500);
   });
-  pic(icons.mint, W / 2 - 62, 458, 34); label(g, `${G.mints} of ${G.mintTotal} mints`, W / 2 - 40, 460, 18, SOFT, 'left', true, 500); menu([next >= 0 ? [`Next: ${levels[next].name}`, () => go(() => open(next))] : ['Play again', () => go(() => open(pick))], ['Back to the map', () => go(toMap)]], W / 2, 500, 400);
+  pic(icons.mint, W / 2 - 62, 458, 34); label(g, `${G.mints} of ${G.mintTotal} mints`, W / 2 - 40, 460, 18, SOFT, 'left', true, 500); menu(learned ? [['Learn a new move', teach]] : [next >= 0 ? [`Next: ${levels[next].name}`, () => go(() => open(next))] : ['Play again', () => go(() => open(pick))], ['Back to the map', () => go(toMap)]], W / 2, 500, 400);
+}
+
+function teach() { save.told |= learned!.bit; store(); scene = 'unlock'; shown = 0; item = 0; sound.fx('gate'); }
+/** Shown once, after the level that teaches a new move. */
+function unlock(dt: number) {
+  shown += dt; const u = learned!, next = nextUp(), k = Math.min(1, shown * 3); if (game) game.draw(g, false); else mouthScene(dt); shade(0.5); panel(g, W / 2 - 390, 150, 780, 400, 42, 0.9); label(g, 'New move', W / 2, 206, 26, GOLD); label(g, u.name, W / 2, 268, 62 * (0.7 + 0.3 * k + Math.sin(k * Math.PI) * 0.15), MINT); rich(g, u.how, W / 2, 338, 22, input.device);
+  menu([next >= 0 ? [`Next: ${levels[next].name}`, () => go(() => open(next))] : ['Play again', () => go(() => open(pick))], ['Back to the map', () => go(toMap)]], W / 2, 396, 400);
+}
+function gameOver(dt: number) {
+  shown += dt; const n = Object.keys(save.levels).length; game!.draw(g, false); shade(0.62); panel(g, W / 2 - 310, 170, 620, 340, 42, 0.9); label(g, 'Game over', W / 2, 240, 62); label(g, `Squirt ran out of lives after cleaning ${n} ${n === 1 ? 'tooth' : 'teeth'}.`, W / 2, 312, 22, SOFT, 'center', true, 500); label(g, 'The plaque is back, so it is time to start again.', W / 2, 344, 22, SOFT, 'center', true, 500);
+  if (shown > 0.8) menu([['Start again from tooth 1', () => go(() => { restart(); pick = 0; toMap(); })]], W / 2, 400, 380);
 }
 
 let last = performance.now(), halted = false;
@@ -142,9 +171,11 @@ function render(dt: number) {
   else if (scene === 'map') map(dt);
   else if (scene === 'play') {
     game!.update(dt, wipeTo ? { x: 0, y: 0, jump: false, jumpP: false, dashP: false, downP: false } : input.controls()); game!.draw(g);
-    if (input.pressed('pause') && !game!.S.done && !wipeTo) { scene = 'pause'; item = 0; sound.levels(true); sound.fx('select'); } if (game!.finished > 1.5) finish();
+    if (input.pressed('pause') && !game!.S.done && !wipeTo) { scene = 'pause'; item = 0; sound.levels(true); sound.fx('select'); } if (game!.over) { scene = 'over'; shown = 0; item = 0; sound.levels(true); sound.fx('over'); } else if (game!.finished > 1.5) finish();
   } else if (scene === 'pause') pause();
-  else results();
+  else if (scene === 'unlock') unlock(dt);
+  else if (scene === 'over') gameOver(dt);
+  else results(dt);
   if (mouse.click && !wipeTo) buttons.find(hit)?.go();
   if (wipe > 0) toothpasteWipe(dt);
   g.restore();

@@ -2,7 +2,7 @@
 
 Two platform games starring Squirt, a caped blob of toothpaste who cleans every tooth in the mouth.
 
-1. **Squirt! The Baby Teeth** (2D, 20 levels): eight fast incisor runs, four canine climbs and eight molar caves, with a gobstopper chase and two bosses. Every tooth is open from the start.
+1. **Squirt! The Baby Teeth** (2D, 20 levels): eight fast incisor runs, four canine climbs and eight molar caves, with a gobstopper chase and two bosses. Teeth unlock one after another.
 2. A 3D game in an adult mouth, 32 levels planned.
 
 ## Play
@@ -13,11 +13,19 @@ Open `play/squirt-baby-teeth.html` in Chrome or Safari. It is one file and needs
 |---|---|---|
 | Move | Arrows or A/D | Left stick or d-pad |
 | Jump, wall jump | Space | Cross |
-| Dash | Shift or X | Square or R2 |
+| Dash left / right | Q / E | L1 / R1 |
+| Dash the way you face | Shift or X | Square or R2 |
 | Splat (in the air) | Down | Down |
+| Paste shot (once learned) | F or C | Circle or Triangle |
 | Pause | Esc | Options |
 
 Each level has three stars: reach the golden brush, polish 70% of the enamel, and find three fairy coins. Polishing 100% earns a gem.
+
+You start with five lives. Losing all three tubes of health costs one. Twelve levels hide an extra life, and every 100 mints earns another. At zero the game is over and you start again from the first tooth.
+
+New moves arrive as you go: double jump after level 3, paste shot after 6, cape glide after 10 and mega splat after 14.
+
+Progress is saved in the browser by itself after each level, so carry on in the same browser with the file in the same place. A level left halfway is started again. "New game" on the title screen erases progress.
 
 ## Work on it
 

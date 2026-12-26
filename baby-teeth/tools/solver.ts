@@ -1,6 +1,6 @@
 // Proves each level can be finished by playing it: a best-first search over real game states,
 // using the same `step` as the game. Also checks every coin can be reached.
-import { Controls, Ev, SimState, newState, step } from '../src/sim';
+import { ALL_MOVES, Controls, Ev, SimState, newState, step } from '../src/sim';
 import { Level, SOLID, T } from '../src/level';
 export { levels } from '../src/levels';
 
@@ -80,7 +80,7 @@ export function search(L: Level, S0: SimState, gx: number, gy: number, done: (S:
       nodes++;
       const p = S.p, node: Node = { S, f: 0, from: n, m, g: n.g + 1 };
       if (done(S)) return { ok: true, S, moves: path(node), best: { x: p.x / T, y: p.y / T }, nodes };
-      const key = `${p.x >> 4},${p.y >> 4},${Math.round(p.vx / 150)},${Math.round(p.vy / 250)},${+p.canDash},${p.zip},${p.rope},${p.splat},${S.broken.join('')},${S.scrubbed.join('')},${S.bossHp},${Math.floor(S.t * 1.5) % 6}`;
+      const key = `${p.x >> 4},${p.y >> 4},${Math.round(p.vx / 150)},${Math.round(p.vy / 250)},${+p.canDash},${p.zip},${p.rope},${p.splat},${+p.canDouble},${S.broken.join('')},${S.scrubbed.join('')},${S.bossHp},${Math.floor(S.t * 1.5) % 6}`;
       const c = seen.get(key) ?? 0;
       if (c >= 1) continue;
       seen.set(key, c + 1);
@@ -137,20 +137,20 @@ export function solve(L: Level, clean?: Uint8Array) {
 export function checkCoins(L: Level) {
   const out: string[] = []; let ok = true;
   L.pickups.forEach((k, i) => {
-    if (k.kind !== 'coin') return;
+    if (k.kind !== 'coin' && k.kind !== 'life') return;
     // Start from the nearest checkpoint that comes before it, as a player would.
     let hit: Result | null = null, from = -2;
     const spots = [-1, ...L.checkpoints.keys()].sort((a, b) => dist(a) - dist(b));
     function dist(c: number) { const q = c < 0 ? L.start : L.checkpoints[c]; return Math.hypot(q.x - k.x, q.y - k.y); }
     for (const c of spots.slice(0, 3)) {
-      const S = newState(L), q = c < 0 ? L.start : L.checkpoints[c];
+      const S = newState(L, k.kind === 'life' ? ALL_MOVES : 0), q = c < 0 ? L.start : L.checkpoints[c];
       S.checkpoint = c; S.p.x = q.x; S.p.y = q.y;
       const r = search(L, S, k.x, k.y, s => !!s.taken[i], 150000);
       if (r.ok) { hit = r; from = c; break; }
       hit ??= r;
     }
     ok &&= hit!.ok;
-    out.push(`coin at ${k.x / T},${k.y / T}: ${hit!.ok ? `ok from ${from < 0 ? 'start' : 'checkpoint ' + from}` : `UNREACHED, best ${hit!.best.x.toFixed(1)},${hit!.best.y.toFixed(1)}`}`);
+    out.push(`${k.kind} at ${k.x / T},${k.y / T}: ${hit!.ok ? `ok from ${from < 0 ? 'start' : 'checkpoint ' + from}` : `UNREACHED, best ${hit!.best.x.toFixed(1)},${hit!.best.y.toFixed(1)}`}`);
   });
   return { ok, out };
 }

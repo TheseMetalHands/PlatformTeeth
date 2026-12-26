@@ -1,9 +1,10 @@
 // Photographs the 3D pickups once at start-up, so the heads-up display matches the world.
 import * as THREE from 'three';
 import { fairyCoin3, goldBrush, kit, pasteTube } from './props3';
+import { figurine } from './hero3';
 import { gloss } from './materials';
 
-export interface Icons { tube: HTMLCanvasElement; coin: HTMLCanvasElement; mint: HTMLCanvasElement; brush: HTMLCanvasElement; gem: HTMLCanvasElement; }
+export interface Icons { tube: HTMLCanvasElement; coin: HTMLCanvasElement; mint: HTMLCanvasElement; brush: HTMLCanvasElement; gem: HTMLCanvasElement; life: HTMLCanvasElement; }
 export function shootIcons(): Icons {
   const S = 160, r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S, false); r.toneMapping = THREE.ACESFilmicToneMapping;
   const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50), room = new THREE.Scene(); room.background = new THREE.Color(0xc98a8a);
@@ -13,5 +14,5 @@ export function shootIcons(): Icons {
   const tube = pasteTube(k); tube.rotation.set(0, -0.35, 0.16); const coin = fairyCoin3(k); coin.rotation.y = -0.35; const brush = goldBrush(k); brush.rotation.set(0, 0.5, -0.3);
   const mint = new THREE.Group(); mint.add(new THREE.Mesh(new THREE.SphereGeometry(1, 30, 20), gloss(0xffffff, 0.15))); mint.children[0].scale.set(0.4, 0.4, 0.17); for (let i = 0; i < 3; i++) { const g = new THREE.Mesh(new THREE.SphereGeometry(1.03, 30, 20, i * 2.094, 1.05), gloss(0x05a878, 0.15)); const h = new THREE.Group(); g.rotation.x = Math.PI / 2; h.scale.set(0.4, 0.4, 0.17); h.add(g); mint.add(h); }
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshPhysicalMaterial({ color: 0x8ffff0, roughness: 0.02, clearcoat: 1, metalness: 0.25, emissive: 0x1fa89c, emissiveIntensity: 0.55, flatShading: true })); gem.rotation.set(0.25, 0.5, 0);
-  const out = { tube: shoot(tube, 2.2, -0.05), coin: shoot(coin, 2.6), mint: shoot(mint, 2.3), brush: shoot(brush, 5.4, 1.0), gem: shoot(gem, 2.5) }; r.dispose(); r.forceContextLoss(); return out;
+  const out = { tube: shoot(tube, 2.2, -0.05), coin: shoot(coin, 2.6), mint: shoot(mint, 2.3), brush: shoot(brush, 5.4, 1.0), gem: shoot(gem, 2.5), life: shoot(figurine(), 3.3, 0.56) }; r.dispose(); r.forceContextLoss(); return out;
 }

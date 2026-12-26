@@ -124,6 +124,13 @@ export class Sound {
       case 'checkpoint': [72, 76, 79].forEach((n, i) => S(N(n), N(n), 0.3, 'triangle', 0.35, i * 0.09)); break;
       case 'fill': [60, 67, 72, 76, 84].forEach((n, i) => S(N(n), N(n), 0.45, 'triangle', 0.36, i * 0.08)); break;
       case 'gate': [72, 76, 79, 84, 88].forEach((n, i) => S(N(n), N(n), 0.5, 'sine', 0.35, 0.5 + i * 0.07)); break;
+      case 'doublejump': S(380, 820, 0.16); S(760, 1300, 0.12, 'triangle', 0.18, 0.04); break;
+      case 'glide': Z(0.3, 500, 0.35, 1100); break;
+      case 'shoot': S(620, 240, 0.12, 'triangle', 0.4); Z(0.07, 1500, 0.3); break;
+      case 'blobhit': S(240, 110, 0.09, 'sine', 0.4); Z(0.06, 900, 0.3); break;
+      case 'ping': S(1500, 1100, 0.09, 'square', 0.1); break;
+      case 'life': [72, 76, 79, 84, 88, 91].forEach((n, i) => S(N(n), N(n), 0.3, 'triangle', 0.4, i * 0.07)); break;
+      case 'over': [64, 62, 60, 55, 52].forEach((n, i) => S(N(n), N(n), 0.5, 'triangle', 0.4, i * 0.2)); break;
       case 'stuck': S(300, 140, 0.16, 'triangle', 0.3); Z(0.08, 500, 0.25); break;
       case 'roar': S(110, 48, 0.9, 'sawtooth', 0.5); Z(0.8, 260, 0.6, 120); S(165, 70, 0.7, 'square', 0.14, 0.08); break;
       case 'soda': Z(1.4, 300, 0.7, 2600); S(60, 130, 1.2, 'sawtooth', 0.25); break;

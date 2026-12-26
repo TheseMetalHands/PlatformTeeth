@@ -1,8 +1,8 @@
 // Squirt in 3D: a swirl of striped paste with a face, feet and a cape.
 import * as THREE from 'three';
 import { T } from '../level';
-import type { Player } from '../sim';
-import type { HeroRig } from '../render/hero';
+import { Player, newPlayer } from '../sim';
+import { HeroRig } from '../render/hero';
 import { dress, gloss, ink } from './materials';
 
 const ball = new THREE.SphereGeometry(1, 28, 20);
@@ -24,15 +24,18 @@ function dollop() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+/** A small still Squirt, for extra lives and their icon. */
+export function figurine() { const h = new Hero3(), g = new THREE.Group(); h.update(newPlayer(0, 0), new HeroRig(), 0, 0, 0, 0); g.add(h.root); return g; }
+
 export class Hero3 {
-  root = new THREE.Group(); private body = new THREE.Group(); private bend = { value: 0 };
+  root = new THREE.Group(); private body = new THREE.Group(); private bend = { value: 0 }; private curl = { value: -1 };
   private feet: THREE.Mesh[] = []; private eyes: THREE.Group[] = []; private smile: THREE.Mesh; private gasp: THREE.Mesh; private arms = new THREE.Group();
   private cape: THREE.Mesh; private yaw = 0.5; private spin = 0;
 
   constructor() {
     const paste = dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.4, sheenColor: new THREE.Color(0xbfefff) }), {
-      uniforms: { uBend: this.bend }, vHead: 'uniform float uBend;',
-      vert: 'float bh=max(0.,position.y-.35); transformed.x+=uBend*bh*bh*1.5; transformed.y-=abs(uBend)*bh*bh*.35;',
+      uniforms: { uBend: this.bend, uCurl: this.curl }, vHead: 'uniform float uBend, uCurl;',
+      vert: 'float ct=max(0.,(position.y-.02)/1.09-.62); transformed.x+=pow(ct,1.7)*.95*(uCurl-1.); float bh=max(0.,position.y-.35); transformed.x+=uBend*bh*bh*1.5; transformed.y-=abs(uBend)*bh*bh*.35;',
       color: `float a=atan(vOp.z,vOp.x)/6.2832; float s=fract(a+vOp.y+.1); float face=smoothstep(.06,.16,vOp.z)*smoothstep(.13,.20,vOp.y)*(1.-smoothstep(.56,.70,vOp.y));
         float w=fwidth(vOp.y)*.9+.006; float teal=smoothstep(.10-w,.10+w,s)*(1.-smoothstep(.34-w,.34+w,s)); float red=smoothstep(.46-w,.46+w,s)*(1.-smoothstep(.58-w,.58+w,s));
         vec3 c=vec3(.97,.98,1.); c=mix(c,vec3(.01,.60,.56),teal*(1.-face)); c=mix(c,vec3(.93,.09,.11),red*(1.-face)); diffuseColor.rgb=c;`,
@@ -60,13 +63,14 @@ export class Hero3 {
   update(p: Player, rig: HeroRig, x: number, y: number, t: number, dt: number) {
     const show = p.dead <= 0 && !(p.inv > 0 && p.inv < 1.3 && Math.floor(t * 14) % 2); this.root.visible = this.cape.visible = show;
     this.root.position.set(x / T, -y / T, 0);
-    const riding = p.zip >= 0 || p.rope >= 0, dash = p.dashT > 0, face = p.wall ? -p.wall : p.face;
+    const riding = p.glide || p.zip >= 0 || p.rope >= 0, dash = p.dashT > 0, face = p.wall ? -p.wall : p.face;
     this.yaw += (face * (dash ? 1.15 : 0.62) - this.yaw) * Math.min(1, dt * 16 + 0.001); this.body.rotation.y = this.yaw;
     let sx = 1 - rig.sq * 0.75, sy = 1 + rig.sq; if (dash) { sx = 1.2; sy = 0.82; } if (p.wall) sx *= 0.9;
     this.body.scale.set(sx, sy, sx);
     this.spin = p.splat === 1 ? (0.13 - p.splatT) / 0.13 * Math.PI * 2 : 0;
     this.root.rotation.z = -(this.spin * p.face + (dash ? 0.3 * p.face : p.grounded ? p.vx * 0.00035 : p.vx * 0.0002));
-    this.bend.value += ((-rig.tip * face * 1.9) - this.bend.value) * Math.min(1, dt * 30 + 0.001);
+    this.curl.value += (-face - this.curl.value) * Math.min(1, dt * 14 + 0.001);
+    this.bend.value += (rig.tip * 1.9 - this.bend.value) * Math.min(1, dt * 30 + 0.001);
     const moving = p.grounded && Math.abs(p.vx) > 25, hop = moving ? Math.abs(Math.sin(rig.run * Math.PI)) * 0.06 : 0;
     this.body.position.set(p.wall ? p.wall * 0.05 : 0, hop + (moving ? 0 : Math.sin(t * 3) * 0.004), 0);
     this.feet.forEach((f, i) => {
