@@ -1,0 +1,11 @@
+import { T } from '../src/level'; import { levels } from './solver';
+const L = levels.map(f => f()).find(l => l.id === process.argv[2])!;
+const x0 = +(process.argv[3] ?? 0), x1 = +(process.argv[4] ?? L.w);
+const G: string[][] = []; const ch: Record<number, string> = { 0: ' ', 1: '#', 2: '=', 3: '%', 4: '^', 5: '~', 10: '/', 11: '/', 12: '\\', 13: '\\' };
+for (let y = 0; y < L.h; y++) G.push([...L.tiles.slice(y * L.w, y * L.w + L.w)].map(t => ch[t]));
+const put = (x: number, y: number, c: string) => { const r = G[Math.floor(y / T)]; if (r) r[Math.floor(x / T)] = c; };
+L.pickups.forEach(p => put(p.x, p.y, p.kind === 'coin' ? 'C' : p.kind === 'heart' ? 'H' : '.'));
+L.enemies.forEach(e => put(e.x, e.y - 2, e.kind[0])); L.bubbles.forEach(b => put(b.x, b.y, 'o')); L.cores.forEach(b => put(b.x, b.y - 2, '@'));
+L.checkpoints.forEach(b => put(b.x, b.y - 2, 'P')); L.brushes.forEach(b => put(b.x, b.y - 2, 'w')); L.crumbles.forEach(b => put(b.x, b.y, 'k'));
+L.movers.forEach(b => { put(b.x, b.y, 'M'); put(b.x2, b.y2, 'm'); }); put(L.start.x, L.start.y - 2, 'S'); put(L.goal.x, L.goal.y - 2, 'G');
+G.forEach((r, y) => console.log(String(y).padStart(3) + '|' + r.slice(x0, x1).join('')));
