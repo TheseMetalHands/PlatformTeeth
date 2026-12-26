@@ -11,7 +11,7 @@ import { bigWheel, bubbles, canyon, hammers, icing, mill, turbines } from './pre
 import { roast } from './roast';
 
 /** What the map needs to know before a level is built. Building one takes a moment, so it waits until it is chosen. */
-export interface Entry { id: string; name: string; tooth: string; blurb: string; /** Place on the map: 16 upper teeth then 16 lower, left to right. */ spot: number; make: () => Level; }
+export interface Entry { id: string; name: string; tooth: string; blurb: string; /** Place on the map: 16 upper teeth then 16 lower, left to right. */ spot: number; /** The move that opens the way to its golden crown, as a bit. */ crown?: number; make: () => Level; }
 
 /** In playing order. */
 export const LEVELS: Entry[] = [

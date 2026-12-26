@@ -8,19 +8,20 @@ export const DT = 1 / 120, MAX_HP = 3, R = 0.4, TALL = 1.12;
 const RUN = 8, ACC = 70, STOP = 84, AIR_ACC = 48, AIR_STOP = 22;
 const JUMP = 16.8, SPLAT_JUMP = 21, G_UP = 42, G_DOWN = 53, MAX_FALL = 21, SLIDE = 2.4;
 const DASH = 17, DASH_TIME = 0.18, SPLAT_FALL = 26, WALL_OUT = 8.4, WALL_UP = 15.6, WALL_LOCK = 0.2;
-const COYOTE = 0.11, BUFFER = 0.13, GLIDE = 1.1, GLIDE_FALL = 2.1, WALK = 0.62;
+const COYOTE = 0.11, BUFFER = 0.13, GLIDE_TIME = 1.1, GLIDE_FALL = 2.1, WALK = 0.62;
 /** Moves learned along the way, as bits in `State.moves`. */
-export const DOUBLE = 1, SHOOT = 2, WAVE = 4, DASH2 = 8;
+export const DOUBLE = 1, SHOOT = 2, WAVE = 4, DASH2 = 8, CAPE = 16, EVERY_MOVE = 31;
 const AIR_JUMP = 14.6, BLOB = 19;
+export const SPIN_TIME = 0.34, SPIN_R = 2.1;
 export const BUBBLE_BACK = 2.2, CRUMBLE_HOLD = 0.6, CRUMBLE_BACK = 3, WIPE = 1.3, SPLAT_WIPE = 3.1;
 
 /** `x, z` is the wanted heading in world space, length 0 to 1. */
-export interface Controls { x: number; z: number; jump: boolean; jumpP: boolean; dashP: boolean; splatP: boolean; shootP?: boolean; }
+export interface Controls { x: number; z: number; jump: boolean; jumpP: boolean; dashP: boolean; splatP: boolean; shootP?: boolean; spinP?: boolean; }
 export interface Player {
   x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number;
   grounded: boolean; coyote: number; jbuf: number; cut: boolean; canDash: boolean; canDash2: boolean; canDouble: boolean; /** Standing on ice. */ slick: boolean; dashT: number; dashCd: number;
   gliding: boolean; glide: number; wall: V3 | null; wallCoyote: number; lastWall: V3 | null; wallRun: number; lock: number;
-  /** 0 none, 1 winding up, 2 falling. */ splat: number; splatT: number; splatJumpT: number;
+  /** 0 none, 1 winding up, 2 falling. */ splat: number; splatT: number; splatJumpT: number; /** Time left spinning, and until the next spin. */ spinT: number; spinCd: number; /** Tartar already struck by this spin. */ rang: boolean;
   zip: number; rideD: number; rideV: number; rideCd: number; mover: number;
   hp: number; inv: number; dead: number; still: number;
 }
@@ -38,14 +39,14 @@ export interface State {
   checkpoint: number; faints: number; safe: V3; floodOn: boolean; floodDone: boolean; floodY: number; done: boolean; boss: BossState | null;
 }
 export type Ev =
-  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'gate' | 'splatjump' | 'glide' | 'clang' | 'spit' | 'rev' | 'roar' | 'thud' | 'stun' | 'bosshit' | 'bossdie' | 'double' | 'dash2' | 'shoot' | 'blob' | 'bonk' | 'wallop'; x: number; y: number; z: number; v?: number }
-  | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'break'; x: number; y: number; z: number; i: number }
+  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'gate' | 'splatjump' | 'spin' | 'glide' | 'clang' | 'spit' | 'rev' | 'roar' | 'thud' | 'stun' | 'bosshit' | 'bossdie' | 'double' | 'dash2' | 'shoot' | 'blob' | 'bonk' | 'wallop'; x: number; y: number; z: number; v?: number }
+  | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'break' | 'dud'; x: number; y: number; z: number; i: number }
   | { k: 'clean'; x: number; y: number; z: number; ids: number[] };
 
 export function newState(L: Level, moves = 0): State {
   const s = L.start;
   return {
-    t: 0, moves, blobs: [], blobCd: 0, p: { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, grounded: true, coyote: 0, jbuf: 0, cut: false, canDash: true, canDash2: true, canDouble: true, slick: false, dashT: 0, dashCd: 0, gliding: false, glide: GLIDE, wall: null, wallCoyote: 0, lastWall: null, wallRun: 0, lock: 0, splat: 0, splatT: 0, splatJumpT: 0, zip: -1, rideD: 0, rideV: 0, rideCd: 0, mover: -1, hp: MAX_HP, inv: 0, dead: 0, still: 0 },
+    t: 0, moves, blobs: [], blobCd: 0, p: { x: s.x, y: s.y, z: s.z, vx: 0, vy: 0, vz: 0, yaw: s.yaw, grounded: true, coyote: 0, jbuf: 0, cut: false, canDash: true, canDash2: true, canDouble: true, slick: false, dashT: 0, dashCd: 0, gliding: false, glide: GLIDE_TIME, wall: null, wallCoyote: 0, lastWall: null, wallRun: 0, lock: 0, splat: 0, splatT: 0, splatJumpT: 0, spinT: 0, spinCd: 0, rang: false, zip: -1, rideD: 0, rideV: 0, rideCd: 0, mover: -1, hp: MAX_HP, inv: 0, dead: 0, still: 0 },
     bubbles: new Float32Array(L.bubbles.length).fill(-100), crumbles: new Float32Array(L.crumbles.length).fill(-100), killed: new Uint8Array(L.enemies.length), broken: new Uint8Array(L.plugs.length), taken: new Uint8Array(L.pickups.length), filled: new Uint8Array(L.cores.length),
     clean: new Uint8Array(L.mesh.grime.length), cleanCount: 0, cellLeft: Int32Array.from(L.mesh.cells, c => c.length), beans: L.enemies.map(e => e.kind === 'bean' ? { x: e.x, y: e.y, z: e.z, mode: 0, t: 0, fx: 0, fz: 1 } : null), shots: [], aim: new Float32Array(L.enemies.length),
     checkpoint: -1, faints: 0, safe: [s.x, s.y, s.z], floodOn: false, floodDone: false, floodY: L.flood ? L.flood.from : -1e3, done: false, boss: L.boss ? wake(L.boss) : null,
@@ -54,14 +55,16 @@ export function newState(L: Level, moves = 0): State {
 const wake = (b: Boss): BossState => ({ x: b.x, y: b.y, z: b.z, fx: 0, fz: 1, mood: 'sleep', t: 0, hp: b.hp, turn: 0, from: [0, 0, 0], to: [0, 0, 0], wave: 0, hits: 0, spent: 0 });
 export const gateOpen = (S: State) => S.filled.every(Boolean) && (!S.boss || S.boss.hp <= 0);
 export const crumbleSolid = (S: State, i: number) => { const a = S.t - S.crumbles[i]; return a < CRUMBLE_HOLD || a > CRUMBLE_BACK; };
+/** Seconds between a lemon's shots. */
+export const spitEvery = (L: Level) => 2.4 - 0.8 * L.tough;
 export const bubbleReady = (S: State, i: number) => S.t - S.bubbles[i] > BUBBLE_BACK;
 
 // --- The world as the hero feels it: the tooth plus everything that moves or breaks.
-interface Solid { b: Block; c: V3; kind: 'mover' | 'crumble' | 'plug' | 'wood' | 'ice'; i: number; }
+interface Solid { b: Block; c: V3; kind: 'mover' | 'crumble' | 'plug' | 'wood' | 'ice' | 'pane'; i: number; }
 let near: Solid[] = [];
 function gather(L: Level, S: State) {
   const p = S.p; near = []; const add = (b: Block, c: V3, kind: Solid['kind'], i: number) => { const r = Math.max(b.h[0], b.h[2]) + 4; if (Math.abs(c[0] - p.x) < r && Math.abs(c[2] - p.z) < r && Math.abs(c[1] - p.y) < 5) near.push({ b, c, kind, i }); };
-  L.movers.forEach((m, i) => add(m, moverPos(m, S.t), 'mover', i)); L.crumbles.forEach((b, i) => { if (crumbleSolid(S, i)) add(b, b.c, 'crumble', i); }); L.plugs.forEach((b, i) => { if (!S.broken[i]) add(b, b.c, 'plug', i); }); L.woods.forEach((b, i) => add(b, b.c, 'wood', i)); L.ices.forEach((b, i) => add(b, b.c, 'ice', i));
+  L.movers.forEach((m, i) => add(m, moverPos(m, S.t), 'mover', i)); L.crumbles.forEach((b, i) => { if (crumbleSolid(S, i)) add(b, b.c, 'crumble', i); }); L.plugs.forEach((b, i) => { if (!S.broken[i]) add(b, b.c, 'plug', i); }); L.woods.forEach((b, i) => add(b, b.c, 'wood', i)); L.ices.forEach((b, i) => add(b, b.c, 'ice', i)); L.panes.forEach((b, i) => add(b, b.c, 'pane', i));
 }
 function blockDist(s: Solid, x: number, y: number, z: number) {
   const { b, c } = s, r = 0.15, cs = Math.cos(b.yaw), sn = Math.sin(b.yaw), dx = x - c[0], dz = z - c[2], a = Math.abs(dx * cs - dz * sn) - b.h[0] + r, e = Math.abs(y - c[1]) - b.h[1] + r, d = Math.abs(dx * sn + dz * cs) - b.h[2] + r;
@@ -105,7 +108,7 @@ export function step(L: Level, S: State, c: Controls, ev: Ev[]) {
       } else if ((p.wall || p.wallCoyote > 0) && p.lastWall && !p.splat) {
         const w = p.lastWall; p.wallRun++; p.vx = w[0] * WALL_OUT; p.vz = w[2] * WALL_OUT; p.vy = p.wallRun > 1 ? 9 : WALL_UP; p.yaw = Math.atan2(w[0], w[2]); p.lock = WALL_LOCK; p.jbuf = p.wallCoyote = p.dashT = 0; p.wall = null; p.cut = true; p.gliding = false; at('walljump');
       } else if (c.jumpP && !p.splat && S.moves & DOUBLE && p.canDouble) { p.canDouble = false; p.vy = AIR_JUMP; p.cut = true; p.jbuf = p.dashT = 0; p.gliding = false; at('double');
-      } else if (c.jumpP && !p.splat && p.glide > 0.05) { p.gliding = true; p.cut = false; p.dashT = 0; p.jbuf = 0; if (p.vy < 0) p.vy = Math.max(p.vy, -3); at('glide'); }
+      } else if (c.jumpP && !p.splat && S.moves & CAPE && p.glide > 0.05) { p.gliding = true; p.cut = false; p.dashT = 0; p.jbuf = 0; if (p.vy < 0) p.vy = Math.max(p.vy, -3); at('glide'); }
     }
     if (p.gliding) { if (!c.jump || p.glide <= 0) p.gliding = false; else if (p.vy < 0) p.glide -= dt; }
     if (p.dashT <= 0 && !p.splat) {
@@ -114,12 +117,12 @@ export function step(L: Level, S: State, c: Controls, ev: Ev[]) {
       if (p.gliding) p.vy = Math.max(p.vy, -GLIDE_FALL); if (p.wall && p.vy < -SLIDE) p.vy = Math.min(-SLIDE, p.vy + 110 * dt);
     }
     for (const w of L.winds) if (p.x > w.x0 && p.x < w.x1 && p.y > w.y0 && p.y < w.y1 && p.z > w.z0 && p.z < w.z1) {
-      if (w.vy && p.gliding) { p.vy = Math.min(p.vy + 120 * dt, w.vy * Math.min(1, (w.y1 - p.y) / 2)); p.glide = GLIDE; fresh(p); }
+      if (w.vy && p.gliding) { p.vy = Math.min(p.vy + 120 * dt, w.vy * Math.min(1, (w.y1 - p.y) / 2)); p.glide = GLIDE_TIME; fresh(p); }
       if (!w.vy && !p.splat) { const k = p.grounded ? 0.45 : p.gliding ? 1.25 : 1; p.x += w.vx * k * dt; p.z += w.vz * k * dt; }
     }
     move(L, S, c, ev);
   }
-  blobs(L, S, c, ev);
+  spin(L, S, c, ev); blobs(L, S, c, ev);
   touch(L, S, c, ev); hazards(L, S, ev); foes(L, S, c, ev); if (L.boss && S.boss) fight(L, L.boss, S, S.boss, c, ev);
 
   if (L.flood) {
@@ -150,7 +153,7 @@ function move(L: Level, S: State, c: Controls, ev: Ev[]) {
   p.slick = p.grounded && ground?.kind === 'ice';
   if (p.grounded) {
     if (ground?.kind === 'mover') p.mover = ground.i; if (ground?.kind === 'crumble' && S.t - S.crumbles[ground.i] > CRUMBLE_BACK) { S.crumbles[ground.i] = S.t; ev.push({ k: 'crumble', i: ground.i, x: p.x, y: p.y, z: p.z }); }
-    p.gliding = false; p.glide = GLIDE; p.wallRun = 0; p.coyote = COYOTE; if (p.dashT <= 0) fresh(p);
+    p.gliding = false; p.glide = GLIDE_TIME; p.wallRun = 0; p.coyote = COYOTE; if (p.dashT <= 0) fresh(p);
     if (p.splat) land(L, S, ev, ground); else { wipe(L, S, ev, p.x, p.y, p.z, WIPE); if (!was) ev.push({ k: 'land', x: p.x, y: p.y, z: p.z, v: fall }); } p.vy = Math.min(0, p.vy);
     // Remember firm footing to come back to after a fall.
     p.still = ground ? 0 : p.still + dt; if (p.still > 0.12 && firm(L, p)) { S.safe = [p.x, p.y, p.z]; p.still = 0; }
@@ -186,16 +189,20 @@ function wipe(L: Level, S: State, ev: Ev[], x: number, y: number, z: number, r: 
 }
 function land(L: Level, S: State, ev: Ev[], on: Solid | null) {
   const p = S.p; p.splat = 0; p.splatJumpT = 0.24; p.vx = p.vz = 0; ev.push({ k: 'splat', x: p.x, y: p.y, z: p.z }); const wide = S.moves & WAVE ? 1.7 : 1; wipe(L, S, ev, p.x, p.y, p.z, SPLAT_WIPE * wide);
-  if (on?.kind === 'plug') { S.broken[on.i] = 1; p.grounded = false; p.coyote = 0; ev.push({ k: 'break', i: on.i, x: p.x, y: p.y, z: p.z }); }
+  L.plugs.forEach((b, i) => {
+    if (S.broken[i]) return; const under = on?.kind === 'plug' && on.i === i, gap = blockDist({ b, c: b.c, kind: 'plug', i }, p.x, p.y + 0.5, p.z); if (!under && gap > (b.by === 'mega' ? 3.4 : 0)) return;
+    if (b.by === 'splat' || (b.by === 'mega' && S.moves & WAVE)) smash(S, ev, i, b); else if (under || gap < 1.6) ev.push({ k: 'dud', i, x: b.c[0], y: b.c[1] + b.h[1], z: b.c[2] }); if (under && S.broken[i]) { p.grounded = false; p.coyote = 0; }
+  });
   L.enemies.forEach((e, i) => { if (S.killed[i]) return; const q = S.beans[i] ?? enemyPos(e, S.t); if (hyp(q.x - p.x, q.z - p.z) < 2.3 * wide && Math.abs(q.y - p.y) < 1.4) kill(S, ev, i, q); });
   L.cores.forEach((k, i) => { if (S.filled[i] || hyp(k.x - p.x, k.z - p.z) > 2.6 || Math.abs(k.y - p.y) > 2) return; S.filled[i] = 1; ev.push({ k: 'fill', i, x: k.x, y: k.y, z: k.z }); wipe(L, S, ev, k.x, k.y, k.z, 4); if (gateOpen(S)) ev.push({ k: 'gate', ...L.goal }); });
 }
+const smash = (S: State, ev: Ev[], i: number, b: Block) => { S.broken[i] = 1; ev.push({ k: 'break', i, x: b.c[0], y: b.c[1], z: b.c[2] }); };
 const kill = (S: State, ev: Ev[], i: number, q: { x: number; y: number; z: number }) => { S.killed[i] = 1; ev.push({ k: 'kill', i, x: q.x, y: q.y + 0.4, z: q.z }); };
 
 function ride(L: Level, S: State, c: Controls, ev: Ev[]) {
   const p = S.p, z = L.zips[p.zip]; p.grounded = false; p.wall = null; p.rideV = Math.min(12.5, p.rideV + 12 * DT); p.rideD += p.rideV * DT; const { p: q, dir } = zipAt(z, p.rideD); p.x = q[0]; p.y = q[1] - TALL - 0.12; p.z = q[2]; p.yaw = Math.atan2(dir[0], dir[2]);
   const end = p.rideD >= z.len - 0.15, off = p.jbuf > 0 || c.splatP; if (!end && !off) return;
-  const leap = end || p.jbuf > 0; p.zip = -1; p.rideCd = 0.4; fresh(p); p.cut = false; p.glide = GLIDE; p.coyote = 0; const k = leap ? 0.85 : 0.3; p.vx = dir[0] * p.rideV * k; p.vz = dir[2] * p.rideV * k; p.vy = p.jbuf > 0 ? 14.5 : end ? 7 : -1; if (p.jbuf > 0) ev.push({ k: 'jump', x: p.x, y: p.y, z: p.z }); p.jbuf = 0;
+  const leap = end || p.jbuf > 0; p.zip = -1; p.rideCd = 0.4; fresh(p); p.cut = false; p.glide = GLIDE_TIME; p.coyote = 0; const k = leap ? 0.85 : 0.3; p.vx = dir[0] * p.rideV * k; p.vz = dir[2] * p.rideV * k; p.vy = p.jbuf > 0 ? 14.5 : end ? 7 : -1; if (p.jbuf > 0) ev.push({ k: 'jump', x: p.x, y: p.y, z: p.z }); p.jbuf = 0;
 }
 
 function touch(L: Level, S: State, c: Controls, ev: Ev[]) {
@@ -205,7 +212,7 @@ function touch(L: Level, S: State, c: Controls, ev: Ev[]) {
     for (let j = 1; j < z.pts.length; j++) { const a = z.pts[j - 1], b = z.pts[j], l = z.at[j] - z.at[j - 1], t = Math.max(0, Math.min(1, ((hx - a[0]) * (b[0] - a[0]) + (hy - a[1]) * (b[1] - a[1]) + (hz - a[2]) * (b[2] - a[2])) / l / l)), d = hyp(hx - a[0] - (b[0] - a[0]) * t, hy - a[1] - (b[1] - a[1]) * t, hz - a[2] - (b[2] - a[2]) * t); if (d < best) { best = d; at = z.at[j - 1] + l * t; } }
     if (best < 0.95 && at < z.len - 1.5) { p.zip = i; p.rideD = at; p.rideV = Math.max(5, hyp(p.vx, p.vz)); p.dashT = 0; p.splat = 0; p.gliding = false; p.vx = p.vy = p.vz = 0; fresh(p); ev.push({ k: 'grab', x: p.x, y: p.y + TALL, z: p.z }); }
   }
-  const free = () => { p.cut = false; fresh(p); p.dashT = 0; p.splat = 0; p.grounded = false; p.coyote = 0; p.gliding = false; p.glide = GLIDE; p.wallRun = 0; };
+  const free = () => { p.cut = false; fresh(p); p.dashT = 0; p.splat = 0; p.grounded = false; p.coyote = 0; p.gliding = false; p.glide = GLIDE_TIME; p.wallRun = 0; };
   if (p.zip < 0) {
     L.bubbles.forEach((b, i) => { if (!bubbleReady(S, i) || p.vy > 3 || hyp(b.x - p.x, b.y - my, b.z - p.z) > b.r + 0.5) return; S.bubbles[i] = S.t; free(); p.vy = JUMP; ev.push({ k: 'pop', i, x: b.x, y: b.y, z: b.z }); });
     // Nobody can stand under a brush, so each bounce scrubs the enamel around it.
@@ -224,18 +231,18 @@ function foes(L: Level, S: State, c: Controls, ev: Ev[]) {
     if (S.killed[i] || p.dead > 0) return; const b = S.beans[i], q = b ?? enemyPos(e, S.t), dx = p.x - q.x, dz = p.z - q.z, d = hyp(dx, dz), dy = p.y - q.y; if (d > 30) return;
     if (b) {
       b.t += DT; const go = (s: number) => { const x = b.x + b.fx * s * DT, z = b.z + b.fz * s * DT, y = L.field.floor(x, b.y + 0.8, z, 1.8); if (y === null || L.field.dist(x, y + 0.75, z) < 0.35 || L.pools.some(o => y < o.y && Math.abs(x - o.x) < o.hx && Math.abs(z - o.z) < o.hz)) return false; b.x = x; b.y = y; b.z = z; return true; };
-      if (b.mode === 0) { if (d < 8.5 && Math.abs(dy) < 2.2) { b.mode = 1; b.t = 0; ev.push({ k: 'rev', x: b.x, y: b.y, z: b.z }); } else { const hx = e.x - b.x, hz = e.z - b.z, h = hyp(hx, hz); if (h > 0.3) { b.fx = hx / h; b.fz = hz / h; go(2); } } }
-      else if (b.mode === 1) { if (d > 0.1) { b.fx = dx / d; b.fz = dz / d; } if (b.t > 0.65) { b.mode = 2; b.t = 0; } }
+      if (b.mode === 0) { if (d < 8.5 + 2 * L.tough && Math.abs(dy) < 2.2) { b.mode = 1; b.t = 0; ev.push({ k: 'rev', x: b.x, y: b.y, z: b.z }); } else { const hx = e.x - b.x, hz = e.z - b.z, h = hyp(hx, hz); if (h > 0.3) { b.fx = hx / h; b.fz = hz / h; go(2); } } }
+      else if (b.mode === 1) { if (d > 0.1) { b.fx = dx / d; b.fz = dz / d; } if (b.t > 0.65 - 0.25 * L.tough) { b.mode = 2; b.t = 0; } }
       else if (b.mode === 2) { if (!go(10.5) || b.t > 1.15) { b.mode = 3; b.t = 0; } } else if (b.t > 1.2) { b.mode = 0; b.t = 0; }
     }
     if (e.kind === 'sour') {
-      S.aim[i] = Math.atan2(dx, dz); const u = (S.t + e.phase * 2.4) % 2.4; if (d < 17 && d > 2.5 && Math.abs(dy) < 7 && u < DT) { const T = 0.55 + d * 0.035, g = 22; S.shots.push({ x: q.x, y: q.y + 0.8, z: q.z, vx: dx / T, vz: dz / T, vy: (p.y + 0.3 - q.y - 0.8 + 0.5 * g * T * T) / T, life: 4 }); ev.push({ k: 'spit', x: q.x, y: q.y, z: q.z }); }
+      S.aim[i] = Math.atan2(dx, dz); const every = spitEvery(L), u = (S.t + e.phase * every) % every; if (d < 17 && d > 2.5 && Math.abs(dy) < 7 && u < DT) { const T = 0.55 + d * 0.035, g = 22; S.shots.push({ x: q.x, y: q.y + 0.8, z: q.z, vx: dx / T, vz: dz / T, vy: (p.y + 0.3 - q.y - 0.8 + 0.5 * g * T * T) / T, life: 4 }); ev.push({ k: 'spit', x: q.x, y: q.y, z: q.z }); }
     }
     const ey = e.kind === 'bug' ? q.y : q.y + 0.42; if (d > 0.88 || Math.abs(ey - my) > 0.95) return;
     if (p.splat === 2) { kill(S, ev, i, q); return; }
     if (e.kind === 'crust') { if (p.dashT > 0) { p.dashT = 0; p.vx = dx / (d || 1) * 9; p.vz = dz / (d || 1) * 9; p.vy = 8; p.lock = 0.2; ev.push({ k: 'clang', x: q.x, y: ey, z: q.z }); return; } }
-    else { if (p.dashT > 0) { kill(S, ev, i, q); fresh(p); return; } if (p.vy < -0.5 && p.y > ey - 0.25) { kill(S, ev, i, q); p.vy = c.jump ? 16.8 : 11.5; p.cut = false; fresh(p); p.gliding = false; p.glide = GLIDE; return; } }
-    if (p.zip < 0) hurt(S, ev, dx / (d || 1), dz / (d || 1));
+    else { if (p.dashT > 0) { kill(S, ev, i, q); fresh(p); return; } if (p.vy < -0.5 && p.y > ey - 0.25) { kill(S, ev, i, q); p.vy = c.jump ? 16.8 : 11.5; p.cut = false; fresh(p); p.gliding = false; p.glide = GLIDE_TIME; return; } }
+    if (p.zip < 0 && p.spinT <= 0) hurt(S, ev, dx / (d || 1), dz / (d || 1));
   });
   for (const s of S.shots) {
     s.life -= DT; s.vy -= 22 * DT; s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT; if (s.life < 3.9 && L.field.dist(s.x, s.y, s.z) < 0.15) s.life = 0;
@@ -296,7 +303,7 @@ function fight(L: Level, B: Boss, S: State, b: BossState, c: Controls, ev: Ev[])
   if (low) {
     if (p.splat === 2) {
       // Each lump of gum only holds it once
-      b.hp--; B.pads.forEach((q, i) => { if (hyp(q.x - b.x, q.z - b.z) < q.r) b.spent |= 1 << i; }); p.splat = 0; p.vy = 15; p.cut = false; fresh(p); p.glide = GLIDE; p.vx = ux * 5; p.vz = uz * 5; p.inv = Math.max(p.inv, 0.8); b.turn = 0; L.pickups.forEach((k, i) => { if (k.kind === 'heart') S.taken[i] = 0; });
+      b.hp--; B.pads.forEach((q, i) => { if (hyp(q.x - b.x, q.z - b.z) < q.r) b.spent |= 1 << i; }); p.splat = 0; p.vy = 15; p.cut = false; fresh(p); p.glide = GLIDE_TIME; p.vx = ux * 5; p.vz = uz * 5; p.inv = Math.max(p.inv, 0.8); b.turn = 0; L.pickups.forEach((k, i) => { if (k.kind === 'heart') S.taken[i] = 0; });
       if (b.hp <= 0) { be('gone'); b.wave = 0; S.shots = []; at('bossdie'); ev.push({ k: 'gate', ...L.goal }); } else { if (B.kind === 'crud') S.filled.fill(0); be('hurt'); at('bosshit'); } return;
     }
     // Lying still it is only an obstacle, and its top is a place to stand on for a moment.
@@ -315,11 +322,19 @@ function hazards(L: Level, S: State, ev: Ev[]) {
   for (const r of L.rollers) for (let i = 0, n = rollerCount(r); i < n; i++) { const d = rollerAt(r, S.t, i); if (d < 0) continue; const { p: q, dir } = zipAt(r, d), dx = p.x - q[0], dy = p.y + 0.5 - q[1] - r.r, dz = p.z - q[2]; if (Math.abs(dx) < 3 && Math.abs(dz) < 3 && hyp(dx, dy, dz) < r.r + 0.36) { const l = hyp(dx, dz) || 1; hurt(S, ev, dir[0] * 0.7 + dx / l * 0.5, dir[2] * 0.7 + dz / l * 0.5); } }
   for (const h of L.hammers) { const dx = p.x - h.x, dz = p.z - h.z, d = hyp(dx, dz); if (d > h.r + 0.3) continue; const y = h.y + hammerAt(h, S.t).y; if (p.y + TALL > y + 0.1 && p.y < y + 4) hurt(S, ev, dx / (d || 1), dz / (d || 1)); }
 }
+/** A quick twirl that strikes everything close by, whichever way the hero faces. Tartar only rings. */
+function spin(L: Level, S: State, c: Controls, ev: Ev[]) {
+  const p = S.p; p.spinCd -= DT; p.spinT -= DT; if (c.spinP && p.spinCd <= 0 && p.zip < 0 && !p.splat && p.dead <= 0) { p.spinT = SPIN_TIME; p.spinCd = 0.5; p.rang = false; ev.push({ k: 'spin', x: p.x, y: p.y, z: p.z }); if (p.grounded) wipe(L, S, ev, p.x, p.y, p.z, SPIN_R); }
+  if (p.spinT <= 0) return;
+  L.enemies.forEach((e, i) => { if (S.killed[i]) return; const q = S.beans[i] ?? enemyPos(e, S.t); if (hyp(q.x - p.x, q.z - p.z) > SPIN_R || Math.abs(q.y - p.y) > 1.6) return; if (e.kind !== 'crust') kill(S, ev, i, q); else if (!p.rang) { p.rang = true; ev.push({ k: 'clang', x: q.x, y: q.y + 0.5, z: q.z }); } });
+  for (const s of S.shots) if (hyp(s.x - p.x, s.y - p.y - 0.55, s.z - p.z) < SPIN_R) s.life = 0;
+}
 /** Paste shots: pop what they hit and clean where they land. */
 function blobs(L: Level, S: State, c: Controls, ev: Ev[]) {
   const p = S.p; S.blobCd -= DT; if (c.shootP && S.moves & SHOOT && S.blobCd <= 0 && p.dead <= 0 && p.zip < 0) { S.blobCd = 0.36; const s = Math.sin(p.yaw), k = Math.cos(p.yaw); S.blobs.push({ x: p.x + s * 0.5, y: p.y + 0.65, z: p.z + k * 0.5, vx: s * BLOB + p.vx * 0.4, vy: 3.4, vz: k * BLOB + p.vz * 0.4, life: 1.6 }); ev.push({ k: 'shoot', x: p.x, y: p.y + 0.6, z: p.z }); }
   for (const b of S.blobs) {
     b.life -= DT; b.vy -= 20 * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT; const burst = () => { b.life = 0; ev.push({ k: 'blob', x: b.x, y: b.y, z: b.z }); };
+    const g = L.plugs.findIndex((q, i) => !S.broken[i] && blockDist({ b: q, c: q.c, kind: 'plug', i }, b.x, b.y, b.z) < 0.3); if (g >= 0) { burst(); if (L.plugs[g].by === 'shot') smash(S, ev, g, L.plugs[g]); else ev.push({ k: 'dud', i: g, x: b.x, y: b.y, z: b.z }); continue; }
     if (L.field.dist(b.x, b.y, b.z) < 0.2) { burst(); wipe(L, S, ev, b.x, b.y, b.z, 2.1); continue; }
     L.enemies.forEach((e, i) => { if (S.killed[i] || b.life <= 0) return; const q = S.beans[i] ?? enemyPos(e, S.t), y = q.y + (e.kind === 'bug' ? 0 : 0.42); if (hyp(q.x - b.x, y - b.y, q.z - b.z) > 0.85) return; burst(); if (e.kind === 'crust') ev.push({ k: 'clang', x: b.x, y: b.y, z: b.z }); else kill(S, ev, i, q); });
   }
@@ -327,7 +342,7 @@ function blobs(L: Level, S: State, c: Controls, ev: Ev[]) {
 }
 
 function hurt(S: State, ev: Ev[], dx: number, dz: number, up = 8.5, toss = false) {
-  const p = S.p; if (p.dead > 0 || (p.inv > 0 && !toss)) return; p.zip = -1; p.rideCd = 0.4; p.dashT = p.splat = p.coyote = 0; p.grounded = false; p.cut = false; fresh(p); p.gliding = false; p.glide = GLIDE; p.vy = up; p.vx = dx * 7; p.vz = dz * 7; p.lock = 0.24;
+  const p = S.p; if (p.dead > 0 || (p.inv > 0 && !toss)) return; p.zip = -1; p.rideCd = 0.4; p.dashT = p.splat = p.coyote = 0; p.grounded = false; p.cut = false; fresh(p); p.gliding = false; p.glide = GLIDE_TIME; p.vy = up; p.vx = dx * 7; p.vz = dz * 7; p.lock = 0.24;
   if (p.inv > 0) return; p.hp--; p.inv = 1.5; ev.push({ k: 'hurt', x: p.x, y: p.y + 0.5, z: p.z }); if (p.hp <= 0) die(S, ev, true);
 }
 function die(S: State, ev: Ev[], already = false) { const p = S.p; if (p.dead > 0) return; if (!already) p.hp--; p.dead = 0.8; p.zip = -1; p.vx = p.vy = p.vz = p.dashT = p.splat = 0; p.gliding = false; p.wall = null; ev.push({ k: 'die', x: p.x, y: p.y + 0.5, z: p.z }); }
@@ -336,5 +351,5 @@ function respawn(L: Level, S: State, ev: Ev[]) {
   const p = S.p, cup = S.checkpoint >= 0 ? L.checkpoints[S.checkpoint] : L.start, faint = p.hp <= 0; let to: V3 = S.safe;
   if (faint) { p.hp = MAX_HP; S.faints++; S.killed.fill(0); L.enemies.forEach((e, i) => { const b = S.beans[i]; if (b) Object.assign(b, { x: e.x, y: e.y, z: e.z, mode: 0, t: 0 }); }); if (L.boss && S.boss && S.boss.hp > 0) { S.boss = wake(L.boss); if (L.boss.kind === 'crud') S.filled.fill(0); } }
   if (faint || (S.floodOn && to[1] < S.floodY + 3.5)) to = [cup.x, cup.y, cup.z]; if (S.floodOn && L.flood) S.floodY = Math.min(S.floodY, Math.max(L.flood.from, to[1] - 7)); S.safe = [...to]; S.shots = [];
-  Object.assign(p, { x: to[0], y: to[1], z: to[2], vx: 0, vy: 0, vz: 0, dead: 0, inv: 1.3, grounded: true, canDash: true, canDash2: true, canDouble: true, slick: false, wall: null, lock: 0, mover: -1, coyote: 0, jbuf: 0, still: 0, glide: GLIDE }); ev.push({ k: 'respawn', x: p.x, y: p.y, z: p.z });
+  Object.assign(p, { x: to[0], y: to[1], z: to[2], vx: 0, vy: 0, vz: 0, dead: 0, inv: 1.3, grounded: true, canDash: true, canDash2: true, canDouble: true, slick: false, wall: null, lock: 0, mover: -1, coyote: 0, jbuf: 0, still: 0, glide: GLIDE_TIME }); ev.push({ k: 'respawn', x: p.x, y: p.y, z: p.z });
 }

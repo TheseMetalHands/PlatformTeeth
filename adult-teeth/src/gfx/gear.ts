@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Level, Mover, hammerAt, rollerAt, rollerCount, sweepAngle, zipAt } from '../level';
 import type { State } from '../sim';
-import { NOISE, dress, gloss, toothEnamel } from './materials';
+import { NOISE, noise, dress, gloss, toothEnamel } from './materials';
 import { Kit, ball, mesh } from './models';
 import { toothGeo } from './mouth';
 
@@ -11,7 +11,7 @@ const stripes = (a: string, b: string, how: string) => dress(gloss(0xffffff, 0.2
 /** Concentric rings, like a gobstopper bitten in half. */
 export const gobSkin = () => dress(gloss(0xffffff, 0.14), { color: 'float a=acos(clamp(normalize(vOp).y,-1.,1.))*2.6; float s=mod(floor(a),4.); vec3 c=s<.5?vec3(.95,.16,.30):s<1.5?vec3(1.,.95,.90):s<2.5?vec3(.10,.62,.80):vec3(1.,.74,.12); diffuseColor.rgb=c*(.86+.2*fbm(vOp*4.));', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.10+.45*pow(1.-ndv,2.));' });
 const airMaterial = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } }, vertexShader: 'varying vec2 v; varying vec3 q; void main(){ v=uv; q=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...noise, uT: { value: 0 } }, vertexShader: 'varying vec2 v; varying vec3 q; void main(){ v=uv; q=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: `varying vec2 v; varying vec3 q; uniform float uT; ${NOISE} void main(){ float a=v.x*6.2832; float tw=a-q.y*.42+uT*2.2; vec3 c=vec3(cos(tw)*1.1,sin(tw)*1.1,q.y*.16-uT*.9); float s=smoothstep(.50,.74,fbm(c*1.5))*(.55+.45*sin(tw*2.+q.y*.3)); float e=smoothstep(0.,.12,v.y)*(1.-smoothstep(.72,1.,v.y)); gl_FragColor=vec4(vec3(.45,1.,.86),(s*.20+.03)*e); }`,
 });
 

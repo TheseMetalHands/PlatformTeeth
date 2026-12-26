@@ -1,4 +1,5 @@
 // Shared drawing for menus, hints and the heads-up display.
+import { Bound, Keys, mainKey } from './keys';
 type G = CanvasRenderingContext2D;
 export const INK = '#3a1230', FONT = 'Fredoka, "Arial Rounded MT Bold", sans-serif';
 export type Device = 'keys' | 'pad';
@@ -28,8 +29,15 @@ export function star(g: G, x: number, y: number, r: number, lit: boolean) {
 }
 
 const GLYPH: Record<string, [keys: string, pad: string]> = {
-  move: ['← ↑ ↓ →', 'L'], choose: ['← →', 'L'], jump: ['Space', 'cross'], dash: ['Shift', 'square'], splat: ['C', 'circle'], shoot: ['F', 'triangle'], look: ['Mouse', 'R'], turn: ['Q E', 'R'], pause: ['Esc', 'Options'], ok: ['Space', 'cross'], back: ['Esc', 'circle'],
+  move: ['← ↑ ↓ →', 'L'], choose: ['← →', 'L'], jump: ['Space', 'cross'], dash: ['Shift', 'square'], splat: ['C', 'circle'], shoot: ['V', 'triangle'], spin: ['F', 'R1'], centre: ['R', 'R3'], look: ['Mouse', 'R'], turn: ['Q E', 'R'], pause: ['Esc', 'Options'], ok: ['Enter', 'cross'], back: ['Esc', 'circle'],
 };
+/** Puts the player's own keys into every hint. */
+export function showKeys(keys: Keys) {
+  const k = (id: Bound) => mainKey(keys, id); for (const id of ['jump', 'dash', 'splat', 'spin', 'shoot', 'centre'] as const) GLYPH[id][0] = k(id); GLYPH.turn[0] = `${k('turnL')} ${k('turnR')}`;
+  const m = (['left', 'up', 'down', 'right'] as const).map(k); GLYPH.move[0] = m.join(' ');
+}
+/** A key cap centred on x, for the controls screen. */
+export function keycap(g: G, t: string, x: number, y: number, size: number) { key(g, t, x - key(g, t, 0, 0, size, false) / 2, y, size, true); }
 function chip(g: G, name: string, dev: Device, x: number, y: number, size: number, draw: boolean): number {
   const t = GLYPH[name][dev === 'keys' ? 0 : 1];
   if (!t) return 0;
@@ -73,11 +81,12 @@ export function rich(g: G, s: string, cx: number, y: number, size: number, dev: 
   return total;
 }
 export const HINTS: Record<string, string> = {
-  move: '{move} to run. Every step polishes the enamel!', jump: '{jump} to jump. Hold it to go higher.', stomp: 'Jump on plaque to pop it.',
-  crust: 'Tartar is too hard to stomp. {splat} in the air to splat it!', dash: 'Too far? {jump} again in the air to glide, or {dash} to dash.', bean: 'Coffee beans charge! Step aside, or {dash} into them.',
+  high: 'Too high for one jump. {jump}, then {jump} again in the air!', far: 'A very wide gap. {jump}, {jump}, then hold {jump} to glide over.', gumdoor: 'Bubblegum blocks the door. Melt it with {shoot}!', rockdoor: 'Cracked rock. Only the mega splat breaks it: {jump}, then {splat}!', vast: 'The widest gap yet. {jump}, {jump}, {dash} {dash}, then hold {jump} to glide.',
+  move: '{move} to run. Every step polishes the enamel!', jump: '{jump} to jump. Hold it to go higher.', stomp: 'Jump on plaque to pop it, or {spin} to spin into it.',
+  crust: 'Tartar is too hard to stomp. {splat} in the air to splat it!', dash: 'Too far to jump? {jump}, then {dash} in the air.', bean: 'Coffee beans charge! {spin} to spin, and send them flying.',
   crumble: 'Biscuits crumble. Keep moving!', brush: 'Hop on the brush to bounce.', zip: 'Jump up to the floss to ride it. {jump} to let go.', sour: 'Lemons spit where you stand. Do not stand still!', rush: 'Clear run ahead. {dash} through the lot!',
   orbit: 'Run right round the fang. {turn} turns the view.', climb: 'The way up starts here.', wall: 'Paste is sticky! {jump} from wall to wall.', spiral: 'Jump for the floss and ride it round.', coffee: 'Coffee rises when you climb on. Do not stop!',
-  river: 'Never swim in coffee. Cross it stone by stone.', peaks: 'Two peaks to climb. The brush gets you started.', glide: 'Bounce over on the bubbles. {jump} again to glide.',
+  river: 'Never swim in coffee. Cross it stone by stone.', peaks: 'Two peaks to climb. The brush gets you started.', glide: 'Bounce over on the bubbles, one after the other.',
   roast: 'Something big is grumbling in there. Hop across when you are ready.', stun: 'Trick it into a stump, then jump and {splat} on it!',
   cavities: 'Three cavities need filling. The arrow shows the nearest.', well: 'Go down the stair, then {splat} through the tartar.', tunnel: 'A tunnel! Follow it under the tooth.', lake: 'Cross the lake, then {splat} on the cavity.',
   gob: 'Gobstoppers roll down here. Step aside or jump over them!', chase: 'They are coming from behind now. Run!', ice: 'Mint ice is slippery. Ease off before the edge.', sweep: 'Jump the liquorice as it comes round.', chomp: 'Watch the ring on the floor. Run under when the tooth lifts.',

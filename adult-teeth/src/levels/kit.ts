@@ -25,6 +25,8 @@ export class Trail {
     const m = o.mints ?? Math.round(len / 3.6); for (let i = 0; i < m; i++) this.b.mint(...s.at((i + 0.7) / (m + 0.4), 0, 0.8)); return s;
   }
   gap(len: number, o: RoadOpts = {}): Stretch { const s = this.stretch(len, o.rise ?? 0, o.turn ?? 0); this.frame(s, o.w ?? 5, o, o.turn ?? 0); return s; }
+  /** A sealed court at the end of the trail. Returns points inside it. */
+  vault(by: 'shot' | 'mega'): Stretch { const s = this.road(15, { w: 4.8, w2: 7.2, dirt: 0, mints: 0, dist: 9.5, pitch: 0.6 }), c = s.at(0.62), y = s.yaw(0.6); this.b.vault(c[0], c[1], c[2], y, by); for (const [t, d] of [[0.1, 0], [0.62, -1.8], [0.62, 1.8]]) this.b.plaque(...s.at(t, d), 2); return { ...s, at: (_t, side = 0, up = 0) => s.at(0.7, side, up) }; }
   /** A pillar standing off to one side of a stretch. */
   pillar(p: V3, r: number, o: { dirt?: boolean } = {}) { this.b.f.drum(p[0], p[2], this.bottom, p[1], r + 0.9, r, 0.5); if (o.dirt !== false) this.b.plaque(...p, r * 0.85); return p; }
 }

@@ -1,13 +1,11 @@
 // All sound is synthesised here: short effects plus a small step sequencer for music.
-import type { Look } from './level';
+import type { BossKind, Look } from './level';
 
 const N = (n: number) => 440 * 2 ** ((n - 69) / 12);
 interface Song { bpm: number; chords: number[][]; lead: (number | null)[]; swing: number; }
 // Lead entries are scale steps above the chord root, one per eighth note over four bars.
 const _ = null;
-const SONGS: Record<Look | 'menu' | 'boss', Song> = {
-  boss: { bpm: 144, swing: 0, chords: [[50, 53, 57], [51, 55, 58], [50, 53, 57], [49, 52, 57]],
-    lead: [12, _, 12, 13, _, 12, 8, _, 12, _, 15, _, 13, 12, _, 8, 12, _, 12, 13, _, 15, 19, _, 18, _, 15, 13, 12, _, 11, _] },
+const SONGS: Record<Look | 'menu', Song> = {
   menu: { bpm: 92, swing: 0.18, chords: [[60, 64, 67], [65, 69, 72], [57, 60, 64], [67, 71, 74]],
     lead: [12, _, _, 7, _, 4, 7, _, 12, _, 16, _, 12, _, 7, _, 12, _, _, 7, _, 3, 7, _, 14, _, 11, _, 7, _, 4, _] },
   incisor: { bpm: 146, swing: 0.06, chords: [[64, 68, 71], [61, 64, 68], [69, 73, 76], [59, 63, 66]],
@@ -28,10 +26,34 @@ const SONGS: Record<Look | 'menu' | 'boss', Song> = {
     lead: [12, _, 12, 12, 16, _, 19, _, 12, _, 11, 12, 16, _, 7, _, 12, _, 15, _, 19, _, 15, 12, 16, _, 12, _, 7, _, 12, _] },
 };
 
+/** Boss music, in sixteenths: a driving figure under a tune, with its own drums. Numbers are semitones above the bar's root. */
+interface Score {
+  bpm: number; roots: number[]; /** One bar of sixteenths. */ drive: (number | null)[]; driveWave: OscillatorType; /** Eight bars of eighths, above the key note. */ tune: (number | null)[]; tuneWave: OscillatorType; key: number;
+  /** Held chord above each root. */ pad: number[]; kick: string; snare: string; hat: string; /** What makes this one its own: */ extra: 'stomp' | 'carousel' | 'tomb' | 'drill';
+}
+const SCORES: Record<BossKind, Score> = {
+  // A bull in a china shop: a slow, heavy march with brass a half-step out of place
+  roast: { bpm: 116, key: 62, roots: [38, 38, 39, 38, 38, 41, 39, 37], drive: [0, _, _, 0, _, _, 0, _, 0, _, _, 0, 1, _, 0, _], driveWave: 'sawtooth', tuneWave: 'sawtooth', pad: [0, 7, 13],
+    tune: [0, _, _, _, 1, _, 0, _, _, _, -4, _, 0, _, _, _, 1, _, _, 3, 1, _, 0, _, _, _, _, _, _, _, _, _, 0, _, _, _, 1, _, 0, _, 3, _, 6, _, 5, _, 3, _, 1, _, _, 3, 6, _, 8, _, 7, _, _, _, _, _, 6, _],
+    kick: 'x.....x.x.....x.', snare: '....x.......x..x', hat: '................', extra: 'stomp' },
+  // A fairground ride that has come off its bolts: fast, chromatic, never where you expect the beat
+  gob: { bpm: 158, key: 69, roots: [45, 44, 43, 42, 41, 40, 41, 40], drive: [0, _, 12, 15, _, 12, 0, _, 12, 15, _, 12, 0, _, 13, _], driveWave: 'square', tuneWave: 'square', pad: [0, 3, 6],
+    tune: [0, 3, 7, 6, 7, 3, 0, -1, 0, 3, 6, 5, 6, 3, 0, _, 0, 2, 5, 4, 5, 8, 7, 6, 3, _, 2, _, -1, _, _, _, 12, 11, 12, 8, 7, 6, 7, 3, 12, 11, 12, 9, 6, 5, 6, 3, 5, 8, 12, 11, 8, 5, 4, 5, 8, 7, 11, 8, 4, 2, -1, _],
+    kick: 'x.....x.....x...', snare: '...x.....x....x.', hat: 'x.xx.xx.xx.xx.x.', extra: 'carousel' },
+  // Something breathing under the floor: a heartbeat, a tolling bell and an organ
+  crud: { bpm: 92, key: 60, roots: [36, 36, 42, 41, 36, 39, 38, 35], drive: [0, 12, 15, 18, 15, 12, 0, 12, 14, 18, 14, 12, 0, 12, 13, 12], driveWave: 'triangle', tuneWave: 'triangle', pad: [12, 15, 18],
+    tune: [12, _, _, _, 11, _, 12, _, _, _, _, _, 8, _, 6, _, 7, _, _, _, 6, _, 3, _, 5, _, _, _, _, _, _, _, 12, _, 15, _, 14, _, 11, _, 12, _, _, _, 18, _, _, _, 17, _, 15, _, 14, _, 8, _, 11, _, _, _, _, _, _, _],
+    kick: 'x..x............', snare: '................', hat: '........x.......', extra: 'tomb' },
+  // A runaway machine: a grinding engine, an alarm and a whine that climbs and climbs
+  drill: { bpm: 172, key: 64, roots: [40, 40, 40, 41, 40, 40, 43, 46], drive: [0, 0, 12, 0, 0, 13, 0, 0, 12, 0, 0, 10, 0, 0, 6, 1], driveWave: 'sawtooth', tuneWave: 'square', pad: [0, 6, 13],
+    tune: [12, _, 12, _, 13, _, 12, _, 6, _, _, _, 7, _, _, _, 12, _, 12, _, 13, _, 15, _, 18, _, _, _, 17, _, 13, _, 12, _, 12, _, 13, _, 12, _, 19, _, 18, _, 15, _, 13, _, 15, _, 13, _, 12, _, 10, _, 9, _, 10, _, 13, _, 16, _],
+    kick: 'x..x..x.x..x..x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.xx', extra: 'drill' },
+};
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private sfx!: GainNode; private music!: GainNode; private noiseBuf!: AudioBuffer;
-  private song: Look | 'menu' | 'boss' | null = null; private wanted: Look | 'menu' | 'boss' | null = null;
+  private song: Look | 'menu' | BossKind | null = null; private wanted: Look | 'menu' | BossKind | null = null;
   private stepAt = 0; private stepN = 0;
   musicOn = true; sfxOn = true;
   private lastMint = 0; private mintRun = 0;
@@ -54,17 +76,20 @@ export class Sound {
     this.sfx.gain.value = this.sfxOn ? 0.5 : 0;
     this.music.gain.setTargetAtTime(this.musicOn ? (duck ? 0.09 : 0.24) : 0, this.ctx.currentTime, 0.1);
   }
-  play(song: Look | 'menu' | 'boss') {
+  /** How close a boss is to losing, 0 to 1: the music speeds up and thickens. */
+  heat = 0;
+  play(song: Look | 'menu' | BossKind) {
     this.wanted = song;
     if (!this.ctx || this.song === song) return;
-    this.song = song; this.stepN = 0; this.stepAt = this.ctx.currentTime + 0.08;
+    this.song = song; this.stepN = 0; this.heat = 0; this.stepAt = this.ctx.currentTime + 0.08;
   }
   /** Queues notes slightly ahead of time. Call every frame. */
   update() {
     const c = this.ctx;
     if (!c || !this.song) return;
     if (this.stepAt < c.currentTime - 0.3) this.stepAt = c.currentTime + 0.05;
-    const s = SONGS[this.song], eighth = 30 / s.bpm;
+    if (this.song in SCORES) { this.fight(SCORES[this.song as BossKind]); return; }
+    const s = SONGS[this.song as Look | 'menu'], eighth = 30 / s.bpm;
     while (this.stepAt < c.currentTime + 0.12) {
       const i = this.stepN % 32, bar = i >> 3, beat = i & 7, ch = s.chords[bar], t = this.stepAt + (beat & 1 ? s.swing * eighth : 0);
       const pass = Math.floor(this.stepN / 32) % 4;
@@ -79,6 +104,30 @@ export class Sound {
     }
   }
 
+  /** Boss music. Half the score plays at first; the rest joins once the fight heats up. */
+  private fight(s: Score) {
+    const c = this.ctx!, m = this.music, six = 15 / (s.bpm * (1 + this.heat * 0.14)), up = this.heat > 0.6 ? 1 : 0;
+    while (this.stepAt < c.currentTime + 0.12) {
+      const n = this.stepN, i = n % 16, bar = (n >> 4) % 8, t = this.stepAt, root = s.roots[bar] + up, on = (p: string) => p[i] === 'x', pass = Math.floor(n / 128);
+      const d = s.drive[i]; if (d !== null) this.growl(N(root + d), t, six * (s.extra === 'tomb' ? 2.4 : 1.1), s.driveWave, s.driveWave === 'square' ? 0.12 : s.driveWave === 'triangle' ? 0.3 : 0.26, 500 + this.heat * 900 + (i % 4 ? 0 : 500));
+      if (i === 0) { this.tone(N(root - 12), t, six * 14, 'sine', 0.5, m); for (const q of s.pad) this.growl(N(root + 12 + q), t, six * 16, 'sawtooth', 0.075, 700 + bar * 90, 0.25); }
+      if (n % 2 === 0) { const l = s.tune[(n >> 1) % 64]; if (l !== null) { const f = N(s.key + up + l), len = s.extra === 'tomb' ? 0.9 : s.extra === 'stomp' ? 0.5 : 0.2; this.growl(f, t, len, s.tuneWave, s.tuneWave === 'triangle' ? 0.4 : 0.17, 2200 + this.heat * 1200); if (this.heat > 0.3 || pass > 0) this.growl(f / 2, t, len, 'sawtooth', 0.1, 1500); } }
+      if (on(s.kick)) this.sweep(120, 38, t, 0.2, 'sine', 0.95, m); if (on(s.snare)) { this.noise(t, 0.14, 1500, 0.42, m, 900); this.sweep(210, 120, t, 0.1, 'triangle', 0.3, m); } if (on(s.hat)) this.noise(t, 0.03, 8000, 0.13, m); if (this.heat > 0.5 && i % 4 === 2) this.noise(t, 0.05, 5200, 0.16, m);
+      switch (s.extra) {
+        case 'stomp': if (i === 0 || i === 8) { this.sweep(82, 40, t, 0.55, 'triangle', 0.6, m); this.noise(t, 0.3, 160, 0.5, m, 70); } if (bar === 7 && i > 7) this.sweep(110 + i * 4, 60, t, 0.12, 'triangle', 0.5, m); break;
+        case 'carousel': if (i % 6 === 2 && i < 13) this.tone(N(root + 27), t, 0.09, 'square', 0.05, m); if (bar === 3 && i === 8) this.sweep(300, 1300, t, six * 8, 'triangle', 0.13, m); break;
+        case 'tomb': if (i === 0 && bar % 2 === 0) for (const [k, v] of [[1, 0.26], [2.76, 0.12], [5.4, 0.06]]) this.tone(N(root + 24) * k, t, 3, 'sine', v, m); if (i === 8 && bar % 2) this.noise(t, six * 10, 420, 0.34, m, 1300); break;
+        case 'drill': if (i === 0 && bar % 4 === 0) this.sweep(170, 1500, t, six * 60, 'sawtooth', 0.05, m); if (bar % 2 && i % 8 < 4 && this.heat > 0.2) this.tone(i % 8 < 2 ? 988 : 740, t, six * 1.6, 'square', 0.04, m); break;
+      }
+      this.stepAt += six; this.stepN++;
+    }
+  }
+  /** A reedy note through a low-pass filter that closes as it fades. */
+  private growl(f: number, t: number, len: number, type: OscillatorType, vol: number, cut: number, attack = 0.008) {
+    const c = this.ctx!, g = c.createGain(), q = c.createBiquadFilter(); q.type = 'lowpass'; q.Q.value = 3; q.frequency.setValueAtTime(cut * 1.8, t); q.frequency.exponentialRampToValueAtTime(cut * 0.6, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + Math.max(attack + 0.02, len)); q.connect(g); g.connect(this.music);
+    for (const cents of [-7, 7]) { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = cents; o.connect(q); o.start(t); o.stop(t + len + 0.03); }
+  }
   private env(t: number, len: number, vol: number, out: AudioNode) {
     const g = this.ctx!.createGain();
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
@@ -109,6 +158,7 @@ export class Sound {
       case 'splatjump': S(200, 900, 0.28); S(300, 1350, 0.25, 'triangle', 0.2, 0.03); break;
       case 'land': Z(0.07, 420, 0.3); break;
       case 'dash': Z(0.2, 900, 0.55, 3200); S(500, 240, 0.16, 'triangle', 0.2); break;
+      case 'spin': Z(0.22, 700, 0.5, 2600); S(300, 760, 0.12, 'triangle', 0.22); S(760, 340, 0.14, 'triangle', 0.18, 0.11); break;
       case 'splatstart': S(700, 420, 0.1, 'triangle', 0.25); break;
       case 'splat': S(170, 42, 0.26, 'sine', 0.9); Z(0.2, 700, 0.6, 200); break;
       case 'kill': S(420, 110, 0.18, 'square', 0.16); Z(0.14, 1100, 0.45, 300); break;
