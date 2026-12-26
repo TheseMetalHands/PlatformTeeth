@@ -2,8 +2,8 @@
 
 Two platform games starring Squirt, a caped blob of toothpaste who cleans every tooth in the mouth.
 
-1. **Squirt! The Baby Teeth** (2D, 20 levels planned). The first three levels are playable: an incisor, a canine and a molar.
-2. A 3D game in an adult mouth, 32 levels. Not started.
+1. **Squirt! The Baby Teeth** (2D, 20 levels): eight fast incisor runs, four canine climbs and eight molar caves, with a gobstopper chase and two bosses. Every tooth is open from the start.
+2. A 3D game in an adult mouth, 32 levels planned.
 
 ## Play
 
@@ -26,7 +26,8 @@ npm install
 npm run dev         # http://localhost:5173, rebuilds on refresh
 npm run build       # writes play/squirt-baby-teeth.html
 npm run typecheck
-npm test            # plays every level with a search bot to prove it can be finished and polished to 100%
+npm test            # plays every level with a search bot to prove it can be finished and polished to 100% (about five minutes)
+npm test -- king    # the same for one level, by id
 ```
 
 - `baby-teeth/src/sim.ts` is the game rules, with no drawing or sound.

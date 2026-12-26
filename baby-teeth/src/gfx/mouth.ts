@@ -1,7 +1,6 @@
 // A child's mouth: twenty milk teeth set in gums, with lips, tongue and palate.
 // It is the map and title screen, and, out of focus, the backdrop of every level.
 import * as THREE from 'three';
-import { Theme } from '../level';
 import { dress, flesh, toothEnamel } from './materials';
 
 export type Kind = 'incisor' | 'canine' | 'molar';
@@ -109,9 +108,7 @@ export class Mouth {
     this.key = new THREE.DirectionalLight(0xfff1e2, 1.9); this.key.position.set(-6, 9, 15); this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); Object.assign(this.key.shadow.camera, { left: -10, right: 10, top: 9, bottom: -9, near: 1, far: 40 }); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.035; this.key.shadow.radius = 5;
     this.hemi = new THREE.HemisphereLight(0xffd9d2, 0x7a1f38, 0.35); this.rim = new THREE.DirectionalLight(0xffb0c0, 0.5); this.rim.position.set(9, 3, 6); this.inner = new THREE.PointLight(0xff5a5a, 9, 14, 1.6); this.inner.position.set(0, 0.4, 0.4); s.add(this.key, this.hemi, this.rim, this.inner);
   }
-  theme(t: Theme) {
-    const c = { incisor: [0xfff0e0, 0xffd6cc, 0x8c2840, 0xff6a62, 2.0], canine: [0xd8c4ff, 0xb79cf0, 0x3a1450, 0xc04cff, 1.4], molar: [0xffe7cf, 0xffc9b0, 0x702038, 0xff7a48, 1.8] }[t]; this.key.color.set(c[0]); this.hemi.color.set(c[1]); this.hemi.groundColor.set(c[2]); this.inner.color.set(c[3]); this.key.intensity = c[4];
-  }
+  mood(c: [number, number, number, number, number]) { this.key.color.set(c[0]); this.hemi.color.set(c[1]); this.hemi.groundColor.set(c[2]); this.inner.color.set(c[3]); this.key.intensity = c[4]; this.scene.environmentIntensity = Math.min(0.34, c[4] * 0.2); }
   update(t: number) { this.uv.rotation.z = Math.sin(t * 1.2) * 0.07; this.tng.scale.y = 0.95 + Math.sin(t * 0.9) * 0.02; }
   /** Biting-surface centre of a tooth, in world space. */
   spot(i: number, lift = 1) { const t = this.teeth[i]; this.scene.updateMatrixWorld(); return t.holder.localToWorld(new THREE.Vector3(0, lift * 1.13, t.kind === 'molar' ? 0 : -0.1)); }

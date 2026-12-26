@@ -2,9 +2,7 @@
 // using the same `step` as the game. Also checks every coin can be reached.
 import { Controls, Ev, SimState, newState, step } from '../src/sim';
 import { Level, SOLID, T } from '../src/level';
-import { incisor } from '../src/levels/incisor';
-import { canine } from '../src/levels/canine';
-import { molar } from '../src/levels/molar';
+export { levels } from '../src/levels';
 
 const HOLD = 10;
 type Move = [x: number, jump: number, dash: number, splat: number, y: number];
@@ -14,7 +12,7 @@ MOVES.push([0, 0, 0, 1, 0], [0, 1, 0, 0, 1]);
 
 function clone(S: SimState): SimState {
   return { ...S, p: { ...S.p }, bubbles: S.bubbles.slice(), crumbles: S.crumbles.slice(), killed: S.killed.slice(),
-    broken: S.broken.slice(), taken: S.taken.slice(), filled: S.filled.slice() };
+    broken: S.broken.slice(), taken: S.taken.slice(), filled: S.filled.slice(), scrubbed: S.scrubbed.slice() };
 }
 /**
  * Rough cost to reach the goal from every tile. Climbing through open air with nothing to
@@ -25,9 +23,11 @@ function field(L: Level, gx: number, gy: number) {
   const mark = (x: number, y: number) => { const i = Math.floor(y / T) * w + Math.floor(x / T); if (i >= 0 && i < hold.length) hold[i] = 1; };
   for (let i = 0; i < hold.length; i++) if (L.tiles[i] && L.tiles[i] !== 4 && L.tiles[i] !== 5) hold[i] = 1;
   for (const q of [...L.crumbles, ...L.brushes]) for (let x = q.x; x < q.x + q.w; x += T) mark(x + 4, q.y);
+  for (const q of L.brushes) for (let y = q.y - q.power ** 2 / 4000; y < q.y; y += T) mark(q.x + q.w / 2, y);
   for (const q of L.bubbles) mark(q.x, q.y);
   for (const m of L.movers) for (let k = 0; k <= 12; k++) for (let x = 0; x < m.w; x += T) mark(m.x + (m.x2 - m.x) * k / 12 + x + 4, m.y + (m.y2 - m.y) * k / 12);
   for (const r of L.ropes) for (let a = -r.amp; a <= r.amp; a += 0.1) mark(r.x + Math.sin(a) * r.len, r.y + Math.cos(a) * r.len);
+  for (const q of L.gusts) if (q.fy) for (let y = q.y + 4; y < q.y + q.h; y += T) for (let x = q.x + 4; x < q.x + q.w; x += T) mark(x, y);
   for (const z of L.zips) for (let k = 0; k <= 60; k++) mark(z.x1 + (z.x2 - z.x1) * k / 60, z.y1 + (z.y2 - z.y1) * k / 60);
   const climb = (x: number, y: number) => {
     for (let r = 0; r <= 4; r++) for (const dx of [0, -1, 1]) if (x + dx >= 0 && x + dx < w && hold[(y + r) * w + x + dx]) return 1;
@@ -80,7 +80,7 @@ export function search(L: Level, S0: SimState, gx: number, gy: number, done: (S:
       nodes++;
       const p = S.p, node: Node = { S, f: 0, from: n, m, g: n.g + 1 };
       if (done(S)) return { ok: true, S, moves: path(node), best: { x: p.x / T, y: p.y / T }, nodes };
-      const key = `${p.x >> 4},${p.y >> 4},${Math.round(p.vx / 150)},${Math.round(p.vy / 250)},${+p.canDash},${p.zip},${p.rope},${p.splat},${S.broken.join('')},${Math.floor(S.t * 1.5) % 6}`;
+      const key = `${p.x >> 4},${p.y >> 4},${Math.round(p.vx / 150)},${Math.round(p.vy / 250)},${+p.canDash},${p.zip},${p.rope},${p.splat},${S.broken.join('')},${S.scrubbed.join('')},${S.bossHp},${Math.floor(S.t * 1.5) % 6}`;
       const c = seen.get(key) ?? 0;
       if (c >= 1) continue;
       seen.set(key, c + 1);
@@ -100,30 +100,32 @@ function play(L: Level, S: SimState, m: number, ev: Ev[], hp: number) {
   return true;
 }
 
-/** Ledges to touch on the way, for open climbs where the search needs a nudge. */
-const STOPS: Record<string, [number, number][]> = {
-  canine: [[19, 121], [27, 118], [18, 115], [10, 113], [4, 110], [24, 98], [28, 95], [22, 92], [6, 88], [16, 79], [24, 77], [28, 74], [7, 63], [26, 51], [7, 35], [14, 28], [9, 18]],
-};
-
 /** Full run: cores first (molar), then the goal. */
 export function solve(L: Level, clean?: Uint8Array) {
   let S = newState(L); if (clean) S.clean = clean; const moves: number[] = []; const log: string[] = [];
-  const order = L.cores.length ? L.cores.map((_, i) => i) : [];
+  const visit = (stops: [number, number][]) => stops.every(([x, y]) => {
+    const r = search(L, S, x * T, y * T, s => s.p.grounded && Math.abs(s.p.y - y * T) < 4 && Math.abs(s.p.x - x * T) < 150);
+    log.push(`ledge ${x},${y}: ${r.ok ? 'ok' : `STUCK near ${r.best.x.toFixed(1)},${r.best.y.toFixed(1)}`} (${r.nodes} states)`);
+    if (r.ok) S = r.S; moves.push(...r.moves); return r.ok;
+  });
+  const order = L.cores.map((_, i) => i);
   for (const i of order) {
+    if (!visit(L.way?.[i] ?? [])) return { ok: false, moves, log, t: S.t };
     const r = search(L, S, L.cores[i].x, L.cores[i].y, s => !!s.filled[i]);
     log.push(`core ${i}: ${r.ok ? 'ok' : `STUCK near ${r.best.x.toFixed(1)},${r.best.y.toFixed(1)}`} (${r.nodes} states)`);
     if (!r.ok) return { ok: false, moves: moves.concat(r.moves), log, t: S.t };
     S = r.S; moves.push(...r.moves);
   }
-  for (const [x, y] of STOPS[L.id] ?? []) {
-    const r = search(L, S, x * T, y * T, s => s.p.grounded && Math.abs(s.p.y - y * T) < 4 && Math.abs(s.p.x - x * T) < 150);
-    if (!r.ok) { log.push(`ledge ${x},${y}: STUCK near ${r.best.x.toFixed(1)},${r.best.y.toFixed(1)} (${r.nodes} states)`); return { ok: false, moves: moves.concat(r.moves), log, t: S.t }; }
-    log.push(`ledge ${x},${y}: ok (${r.nodes} states)`);
-    S = r.S; moves.push(...r.moves);
-  }
-  if (!order.length && !STOPS[L.id]) for (let i = 0; i < L.checkpoints.length; i++) {
+  if (!visit(L.route ?? [])) return { ok: false, moves, log, t: S.t };
+  if (!order.length && !L.route) for (let i = 0; i < L.checkpoints.length; i++) {
     const r = search(L, S, L.checkpoints[i].x, L.checkpoints[i].y, s => s.checkpoint >= i);
     log.push(`checkpoint ${i}: ${r.ok ? 'ok' : `STUCK near ${r.best.x.toFixed(1)},${r.best.y.toFixed(1)}`} (${r.nodes} states)`);
+    if (!r.ok) return { ok: false, moves: moves.concat(r.moves), log, t: S.t };
+    S = r.S; moves.push(...r.moves);
+  }
+  while (S.bossHp > 0) {
+    const b = L.boss!, hp = S.bossHp, r = search(L, S, (b.x + b.x2) / 2, b.y, s => s.bossHp < hp);
+    log.push(`boss hit ${b.hp - hp + 1}: ${r.ok ? 'ok' : 'STUCK'} (${r.nodes} states)`);
     if (!r.ok) return { ok: false, moves: moves.concat(r.moves), log, t: S.t };
     S = r.S; moves.push(...r.moves);
   }
@@ -132,7 +134,6 @@ export function solve(L: Level, clean?: Uint8Array) {
   return { ok: r.ok, moves: moves.concat(r.moves), log, t: r.S.t };
 }
 
-export const levels = [incisor, canine, molar];
 export function checkCoins(L: Level) {
   const out: string[] = []; let ok = true;
   L.pickups.forEach((k, i) => {

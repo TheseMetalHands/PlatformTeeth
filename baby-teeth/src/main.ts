@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import { incisor } from './levels/incisor';
-import { canine } from './levels/canine';
-import { molar } from './levels/molar';
+import { levels as make } from './levels';
 import { Input } from './input';
 import { Sound } from './audio';
 import { Game, POLISH_GOAL, VIEW_H } from './game';
@@ -19,30 +17,32 @@ const canvas = document.querySelector<HTMLCanvasElement>('#ui')!, world = docume
 const input = new Input(), sound = new Sound(), icons = shootIcons(), engine = new Engine(world);
 sound.musicOn = save.music; sound.sfxOn = save.sfx;
 input.onFirstInput = () => sound.unlock();
-const levels = [incisor(), canine(), molar()];
-// Which of the 20 map teeth each playable level sits on: ten upper, then ten lower, left to right.
-const SPOT = [14, 12, 18];
+const levels = make.map(f => f()), SPOT = levels.map(l => l.spot);
 
 type Scene = 'title' | 'map' | 'play' | 'pause' | 'results';
 let scene: Scene = 'title', game: Game | null = null, stage: Stage | null = null, pick = 0, item = 0, t = 0, W = 1280, scale = 1, offX = 0, offY = 0, wipe = 0, wipeTo: (() => void) | null = null;
+/** First level in our suggested order that hasn't been cleaned yet, or -1. */
+const nextUp = () => levels.findIndex(l => !save.levels[l.id]);
+pick = Math.max(0, nextUp());
 let newBest = false, mouse = { x: 0, y: 0, nx: 0, ny: 0, click: false }, buttons: { x: number; y: number; w: number; h: number; go: () => void; hover: () => void }[] = [];
 
 // --- The mouth: map, title and level backdrop
 const mouth = new Mouth(engine.env, true), backdrop = new Mouth(engine.env, false), rig = new HeroRig(), model = newState(levels[0]).p, squirt = new Hero3();
 squirt.root.traverse(o => { o.castShadow = true; }); const perch = new THREE.Group(); squirt.addTo(perch); mouth.scene.add(perch);
-const eye = new THREE.Vector3(0, 0.2, 25), aim = new THREE.Vector3(0, -0.1, 0), stand = new THREE.Vector3(); let hopT = 1; const hopFrom = new THREE.Vector3();
+const eye = new THREE.Vector3(0, 0.2, 25), aim = new THREE.Vector3(0, -0.1, 0), stand = new THREE.Vector3(); let hopT = 1, tip = 0; const hopFrom = new THREE.Vector3();
 function paintTeeth(dt: number) {
   mouth.teeth.forEach((q, i) => {
-    const lv = SPOT.indexOf(i), b = lv >= 0 ? save.levels[levels[lv].id] : undefined, to = scene === 'title' ? [0, 0, 0] : [lv < 0 ? 0.12 : 0.85 * (1 - (b?.polish ?? 0)), lv < 0 ? 0.62 : 0, lv === pick ? 0.55 + Math.sin(t * 4) * 0.2 : b && b.polish >= 1 ? 0.16 : 0], k = Math.min(1, dt * 6 + 0.02);
+    const lv = SPOT.indexOf(i), b = lv >= 0 ? save.levels[levels[lv].id] : undefined, to = scene === 'title' ? [0, 0, 0] : [0.85 * (1 - (b?.polish ?? 0)), 0, lv === pick ? 0.55 + Math.sin(t * 4) * 0.2 : b && b.polish >= 1 ? 0.16 : 0], k = Math.min(1, dt * 6 + 0.02);
     q.grime.value += (to[0] - q.grime.value) * k; q.dim.value += (to[1] - q.dim.value) * k; q.lit.value += (to[2] - q.lit.value) * k; const s = lv === pick && scene === 'map' ? 1.07 : 1; q.holder.scale.lerp(new THREE.Vector3(s, s, s), k);
   });
 }
 function mouthScene(dt: number) {
   const title = scene === 'title', to = title ? new THREE.Vector3(Math.sin(t * 0.25) * 0.6, -1.0, 16.5) : new THREE.Vector3(Math.sin(t * 0.2) * 0.35 + mouse.nx * 0.5, 0.1 - mouse.ny * 0.3, 24.5), look = title ? new THREE.Vector3(0, -1.55, 0) : new THREE.Vector3(0, -0.62, 0), k = Math.min(1, dt * 3.2);
   eye.lerp(to, k); aim.lerp(look, k); mouth.cam.position.copy(eye); mouth.cam.aspect = W / VIEW_H; mouth.cam.updateProjectionMatrix(); mouth.cam.lookAt(aim); mouth.update(t); paintTeeth(dt);
-  const a = title ? mouth.spot(14).lerp(mouth.spot(15), 0.5) : mouth.spot(SPOT[pick]); a.y -= 0.03;
-  if (hopT < 1) { hopT = Math.min(1, hopT + dt * 2.6); stand.lerpVectors(hopFrom, a, hopT); stand.y += Math.sin(hopT * Math.PI) * 1.5; if (hopT >= 1) rig.squash(-6); } else stand.copy(a);
+  const top = !title && mouth.teeth[SPOT[pick]].upper, a = title ? mouth.spot(14).lerp(mouth.spot(15), 0.5) : mouth.spot(SPOT[pick]); a.y += top ? 0.03 : -0.03;
+  if (hopT < 1) { hopT = Math.min(1, hopT + dt * 2.6); stand.lerpVectors(hopFrom, a, hopT); stand.y += Math.sin(hopT * Math.PI) * (top ? -0.8 : 1); if (hopT >= 1) rig.squash(-6); } else stand.copy(a);
   model.x = 0; model.y = 0; model.vx = 0; model.vy = hopT < 1 ? (hopT < 0.5 ? -400 : 350) : 0; model.grounded = hopT >= 1; model.dead = 0; model.inv = 0; rig.update(model, Math.max(dt, 0.0001)); rig.sq += Math.sin(t * 2.4) * 0.0025;
+  tip += ((top ? Math.PI : 0) - tip) * Math.min(1, dt * 11); perch.rotation.z = tip;      // paste is sticky, so he hangs from the upper teeth
   perch.position.copy(stand); perch.scale.setScalar(title ? 1.75 : 1.25); squirt.update(model, rig, 0, 0, t, dt); engine.render(mouth.scene, mouth.cam, undefined, 1.25);
 }
 const onScreen = (v: THREE.Vector3) => { const p = v.clone().project(mouth.cam); return { x: (p.x * 0.5 + 0.5) * W, y: (0.5 - p.y * 0.5) * VIEW_H }; };
@@ -60,7 +60,7 @@ const hit = (b: { x: number; y: number; w: number; h: number }) => mouse.x > b.x
 document.addEventListener('visibilitychange', () => { if (document.hidden && scene === 'play') { scene = 'pause'; item = 0; sound.levels(true); } });
 
 function go(fn: () => void) { if (!wipeTo) { wipeTo = fn; wipe = 0.001; } }
-function open(i: number) { pick = i; stage?.free(); stage = new Stage(levels[i], engine, backdrop); game = new Game(levels[i], sound, input, W, stage, icons); scene = 'play'; sound.play(levels[i].theme); sound.levels(); }
+function open(i: number) { pick = i; hopT = 1; stage?.free(); stage = new Stage(levels[i], engine, backdrop); game = new Game(levels[i], sound, input, W, stage, icons); scene = 'play'; sound.play(levels[i].tune ?? levels[i].theme); sound.levels(); }
 function toMap() { stage?.free(); stage = null; game = null; scene = 'map'; hopT = 1; sound.play('menu'); sound.levels(); }
 function choose(i: number) { if (i === pick) return; hopFrom.copy(stand); hopT = 0; pick = i; sound.fx('move'); }
 
@@ -100,12 +100,17 @@ function title(dt: number) {
 }
 function map(dt: number) {
   mouthScene(dt); SPOT.forEach((n, lv) => { const q = onScreen(mouth.spot(n, 0.6)); buttons.push({ x: q.x - 42, y: q.y - 42, w: 84, h: 84, hover: () => choose(lv), go: () => { sound.fx('select'); go(() => open(lv)); } }); });
-  const L = levels[pick], b = save.levels[L.id], px = W / 2 - 400, py = 604; panel(g, px, py, 800, 94, 30, 0.8); label(g, L.name, px + 34, py + 34, 30, CREAM, 'left'); label(g, L.blurb, px + 34, py + 66, 18, SOFT, 'left', true, 500);
+  const L = levels[pick], b = save.levels[L.id], px = W / 2 - 400, py = 604; panel(g, px, py, 800, 94, 30, 0.8); label(g, L.name, px + 34, py + 34, 28, CREAM, 'left'); const nameW = g.measureText(L.name).width + 10; label(g, L.blurb, px + 34, py + 66, 18, SOFT, 'left', true, 500);
+  label(g, `${pick + 1} of ${levels.length}   ${L.tooth}`, px + 40 + nameW, py + 36, 17, GOLD, 'left', true, 500);
   for (let i = 0; i < 3; i++) { star(g, px + 548 + i * 34, py + 33, 14, !!b && i < b.stars); pic(icons.coin, px + 662 + i * 32, py + 33, 36, !!b?.coins[i]); } if (b && b.polish >= 1) pic(icons.gem, px + 764, py + 33, 42);
   label(g, b ? `Best ${clock(b.time)}   ${Math.floor(b.polish * 100)}% polished` : 'Not cleaned yet', px + 534, py + 67, 18, SOFT, 'left', true, 500);
   panel(g, 24, 20, 330, 48, 24, 0.55); rich(g, '{move} choose    {ok} play', 189, 45, 19, input.device);
-  // Order along the lower arch: canine, incisor, molar
-  const order = [1, 0, 2], d = +(input.pressed('right') || input.pressed('down')) - +(input.pressed('left') || input.pressed('up')); if (d) choose(order[(order.indexOf(pick) + d + 3) % 3]);
+  const all = Object.values(save.levels), won = levels.filter(l => save.levels[l.id]).length, gems = all.filter(l => l.polish >= 1).length;
+  panel(g, W - 304, 20, 280, 48, 24, 0.55); star(g, W - 274, 44, 13, true); label(g, `${all.reduce((n, l) => n + l.stars, 0)} of ${levels.length * 3}`, W - 252, 46, 20, CREAM, 'left'); pic(icons.gem, W - 134, 44, 36); label(g, `${gems} of ${levels.length}`, W - 112, 46, 20, CREAM, 'left');
+  if (won === levels.length) label(g, gems === won ? 'Every single tooth is perfect!' : 'The whole mouth is clean!', W / 2, 108, 40, MINT);
+  const up = nextUp(); if (up >= 0 && up !== pick) { const flip = mouth.teeth[SPOT[up]].upper, q = onScreen(mouth.spot(SPOT[up], 1.25)), y = q.y + (flip ? 1 : -1) * (12 + Math.sin(t * 4) * 4); g.save(); g.shadowColor = GOLD; g.shadowBlur = 14; g.fillStyle = GOLD; g.beginPath(); const s = flip ? -1 : 1; g.moveTo(q.x, y + 9 * s); g.lineTo(q.x - 11, y - 7 * s); g.lineTo(q.x + 11, y - 7 * s); g.fill(); g.restore(); label(g, 'Next', q.x, y - 20 * s, 17, GOLD); }
+  // Left and right follow the arch; up and down swap between the arches.
+  const n = SPOT[pick], d = +input.pressed('right') - +input.pressed('left'); if (d) choose(SPOT.indexOf(Math.floor(n / 10) * 10 + (n % 10 + d + 10) % 10)); else if (input.pressed('up') && n > 9) choose(SPOT.indexOf(n - 10)); else if (input.pressed('down') && n < 10) choose(SPOT.indexOf(n + 10));
   if (input.pressed('confirm')) { sound.fx('select'); go(() => open(pick)); } else if (input.pressed('back')) scene = 'title';
 }
 
@@ -117,13 +122,13 @@ function pause() {
 }
 function resume() { scene = 'play'; sound.levels(); }
 function results() {
-  const G = game!, full = G.S.cleanCount === G.L.polishTotal; G.draw(g, false); shade(0.42); panel(g, W / 2 - 310, 58, 620, 604, 42, 0.86); label(g, full ? 'Perfect shine!' : 'Squeaky clean!', W / 2, 116, 50, MINT);
+  const next = nextUp(), G = game!, full = G.S.cleanCount === G.L.polishTotal; G.draw(g, false); shade(0.42); panel(g, W / 2 - 310, 58, 620, 604, 42, 0.86); label(g, full ? 'Perfect shine!' : 'Squeaky clean!', W / 2, 116, 50, MINT);
   const since = G.finished - 1.5, rows: [string, boolean, string][] = [['Reached the golden brush', true, clock(G.S.t) + (newBest ? '   New best!' : '')], [`Polished ${POLISH_GOAL * 100}% of the tooth`, G.polish >= POLISH_GOAL, `${Math.floor(G.polish * 100)}%`], ['Found 3 fairy coins', G.coins.every(Boolean), `${G.coins.filter(Boolean).length} of 3`], ['Polished every last bit', full, full ? '100%' : `${G.L.polishTotal - G.S.cleanCount} spots left`]];
   rows.forEach(([s, ok, v], i) => {
     const y = 190 + i * 66, k = Math.max(0, Math.min(1, (since - i * 0.3) * 4)), r = 21 * (ok ? 1 + Math.sin(k * Math.PI) * 0.5 : 1); if (i < 3) star(g, W / 2 - 246, y, r, ok && k > 0); else pic(icons.gem, W / 2 - 246, y, 60 * (ok ? r / 21 : 1), ok && k > 0);
     label(g, s, W / 2 - 202, y - 11, 23, CREAM, 'left'); label(g, v, W / 2 - 202, y + 16, 18, SOFT, 'left', true, 500);
   });
-  pic(icons.mint, W / 2 - 62, 458, 34); label(g, `${G.mints} of ${G.mintTotal} mints`, W / 2 - 40, 460, 18, SOFT, 'left', true, 500); menu([['Back to the map', () => go(toMap)], ['Play again', () => go(() => open(pick))]], W / 2, 500, 330);
+  pic(icons.mint, W / 2 - 62, 458, 34); label(g, `${G.mints} of ${G.mintTotal} mints`, W / 2 - 40, 460, 18, SOFT, 'left', true, 500); menu([next >= 0 ? [`Next: ${levels[next].name}`, () => go(() => open(next))] : ['Play again', () => go(() => open(pick))], ['Back to the map', () => go(toMap)]], W / 2, 500, 400);
 }
 
 let last = performance.now(), halted = false;

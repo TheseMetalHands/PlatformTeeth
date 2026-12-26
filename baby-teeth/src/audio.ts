@@ -1,15 +1,21 @@
 // All sound is synthesised here: short effects plus a small step sequencer for music.
-import type { Theme } from './level';
+import type { Tune } from './level';
 
 const N = (n: number) => 440 * 2 ** ((n - 69) / 12);
 interface Song { bpm: number; chords: number[][]; lead: (number | null)[]; swing: number; }
 // Lead entries are scale steps above the chord root, one per eighth note over four bars.
 const _ = null;
-const SONGS: Record<Theme | 'menu', Song> = {
+const SONGS: Record<Tune | 'menu', Song> = {
   menu: { bpm: 104, swing: 0.16, chords: [[60, 64, 67], [57, 60, 64], [65, 69, 72], [67, 71, 74]],
     lead: [12, _, 7, _, 4, 7, _, _, 12, _, 7, _, 3, _, 7, _, 12, _, 16, _, 12, 7, _, _, 11, _, 7, _, 4, _, 2, _] },
   incisor: { bpm: 138, swing: 0.1, chords: [[62, 66, 69], [59, 62, 66], [67, 71, 74], [69, 73, 76]],
     lead: [12, _, 12, 7, _, 7, 4, _, 12, _, 15, 12, _, 7, 3, _, 12, 14, 16, _, 12, _, 7, _, 11, _, 7, 11, 12, _, 14, _] },
+  rush: { bpm: 158, swing: 0, chords: [[57, 60, 64], [57, 60, 64], [53, 57, 60], [55, 59, 62]],
+    lead: [12, 12, _, 12, 15, _, 12, _, 10, 10, _, 10, 7, _, 3, _, 12, 12, _, 12, 16, _, 14, _, 12, _, 11, _, 7, _, 11, _] },
+  night: { bpm: 88, swing: 0.22, chords: [[57, 60, 64], [62, 65, 69], [53, 57, 60], [52, 56, 59]],
+    lead: [_, _, 12, _, _, 7, _, _, _, _, 3, _, _, 7, _, _, _, _, 12, _, 11, _, 7, _, _, _, 4, _, _, _, 8, _] },
+  boss: { bpm: 148, swing: 0, chords: [[52, 55, 59], [53, 57, 60], [52, 55, 59], [50, 54, 57]],
+    lead: [12, _, 12, 13, 12, _, 7, _, 12, _, 11, _, 7, _, 4, _, 12, _, 12, 13, 15, _, 12, _, 16, _, 12, _, 10, _, 6, _] },
   canine: { bpm: 126, swing: 0, chords: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]],
     lead: [12, _, _, 7, _, _, 3, _, 12, _, _, 7, _, 4, _, _, 12, _, _, 7, _, _, 11, _, 12, _, 8, _, 7, _, 4, _] },
   molar: { bpm: 96, swing: 0.2, chords: [[62, 65, 69], [58, 62, 65], [55, 58, 62], [57, 61, 64]],
@@ -19,7 +25,7 @@ const SONGS: Record<Theme | 'menu', Song> = {
 export class Sound {
   private ctx: AudioContext | null = null;
   private sfx!: GainNode; private music!: GainNode; private noiseBuf!: AudioBuffer;
-  private song: Theme | 'menu' | null = null; private wanted: Theme | 'menu' | null = null;
+  private song: Tune | 'menu' | null = null; private wanted: Tune | 'menu' | null = null;
   private stepAt = 0; private stepN = 0;
   musicOn = true; sfxOn = true;
   private lastMint = 0; private mintRun = 0;
@@ -42,7 +48,7 @@ export class Sound {
     this.sfx.gain.value = this.sfxOn ? 0.5 : 0;
     this.music.gain.setTargetAtTime(this.musicOn ? (duck ? 0.09 : 0.24) : 0, this.ctx.currentTime, 0.1);
   }
-  play(song: Theme | 'menu') {
+  play(song: Tune | 'menu') {
     this.wanted = song;
     if (!this.ctx || this.song === song) return;
     this.song = song; this.stepN = 0; this.stepAt = this.ctx.currentTime + 0.08;
@@ -118,6 +124,8 @@ export class Sound {
       case 'checkpoint': [72, 76, 79].forEach((n, i) => S(N(n), N(n), 0.3, 'triangle', 0.35, i * 0.09)); break;
       case 'fill': [60, 67, 72, 76, 84].forEach((n, i) => S(N(n), N(n), 0.45, 'triangle', 0.36, i * 0.08)); break;
       case 'gate': [72, 76, 79, 84, 88].forEach((n, i) => S(N(n), N(n), 0.5, 'sine', 0.35, 0.5 + i * 0.07)); break;
+      case 'stuck': S(300, 140, 0.16, 'triangle', 0.3); Z(0.08, 500, 0.25); break;
+      case 'roar': S(110, 48, 0.9, 'sawtooth', 0.5); Z(0.8, 260, 0.6, 120); S(165, 70, 0.7, 'square', 0.14, 0.08); break;
       case 'soda': Z(1.4, 300, 0.7, 2600); S(60, 130, 1.2, 'sawtooth', 0.25); break;
       case 'goal': [67, 72, 76, 79, 84, 79, 84, 88].forEach((n, i) => { S(N(n), N(n), 0.4, 'triangle', 0.4, i * 0.11); S(N(n - 12), N(n - 12), 0.4, 'sine', 0.3, i * 0.11); }); break;
       case 'move': S(620, 720, 0.05, 'sine', 0.25); break;

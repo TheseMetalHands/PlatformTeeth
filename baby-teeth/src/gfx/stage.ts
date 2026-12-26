@@ -7,6 +7,7 @@ import type { Fx } from '../render/fx';
 import { Engine, dispose } from './engine';
 import { Grime, buildTooth, caveWall, gumFloor } from './terrain';
 import { Hero3 } from './hero3';
+import { moodOf } from './moods';
 import { Mouth } from './mouth';
 import { Particles3 } from './particles3';
 import { Props3, SodaPool } from './props3';
@@ -19,14 +20,12 @@ export class Stage {
   private hero = new Hero3(); private props: Props3; private bits = new Particles3(); private sun: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private hemi: THREE.HemisphereLight; private lamp: THREE.PointLight; private flood?: SodaPool; private dark = 0; private haze: THREE.Color; private base: number;
 
   constructor(private L: Level, private engine: Engine, private behind: Mouth) {
-    const s = this.scene; s.environment = engine.env; behind.theme(L.theme);
+    const s = this.scene; s.environment = engine.env; behind.mood(moodOf(L).mouth);
     this.grime = new Grime(L); this.props = new Props3(L); s.add(buildTooth(L), this.grime.mesh, this.props.root, this.bits.root); this.hero.addTo(s);
     if (L.theme === 'molar') s.add(caveWall(L)); if (L.theme === 'incisor') s.add(gumFloor(L));
     if (L.soda) { this.flood = new SodaPool(-3, L.w + 6, 26); this.flood.root.visible = false; s.add(this.flood.root); }
-    const look = { incisor: [0xfff0dc, 0xffd9d0, 0x9a3a4c, 0xff9fb0], canine: [0xffe2f0, 0xc9b2ff, 0x5a2a72, 0xb98cff], molar: [0xffecd2, 0xffd9c4, 0x8a3a44, 0xffa890] }[L.theme];
-    this.haze = new THREE.Color({ incisor: 0xe8a3a0, canine: 0x8468b8, molar: 0xe0a184 }[L.theme]);
-    this.base = L.theme === 'canine' ? 1.75 : 2.0; const sun = this.sun = new THREE.DirectionalLight(look[0], this.base); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 13, bottom: -13, near: 1, far: 60 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.shadow.radius = 4;
-    this.hemi = new THREE.HemisphereLight(look[1], look[2], 0.42); this.rim = new THREE.DirectionalLight(look[3], 1.5); this.lamp = new THREE.PointLight(0xffe2c0, 0, 15, 1.4); s.add(sun, sun.target, this.hemi, this.rim, this.rim.target, this.lamp);
+    const look = moodOf(L); this.haze = new THREE.Color(look.haze); this.base = look.power; const sun = this.sun = new THREE.DirectionalLight(look.sun, this.base); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 13, bottom: -13, near: 1, far: 60 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04; sun.shadow.radius = 4;
+    this.hemi = new THREE.HemisphereLight(look.sky, look.ground, 0.42); this.rim = new THREE.DirectionalLight(look.rim, 1.5); this.lamp = new THREE.PointLight(0xffe2c0, 0, 15, 1.4); s.add(sun, sun.target, this.hemi, this.rim, this.rim.target, this.lamp);
   }
 
   draw(S: SimState, rig: HeroRig, fx: Fx, v: View) {
@@ -34,7 +33,7 @@ export class Stage {
     cam.position.set(cx, cy + 3.1, DIST); cam.lookAt(cx, cy, 0); cam.updateMatrixWorld();
     sun.target.position.set(cx, cy, 0); sun.position.set(cx - 8, cy + 17, 15); this.rim.target.position.set(cx, cy, 0); this.rim.position.set(cx + 9, cy + 7, -9);
     // The deeper into the molar, the more the only light is the hero's own.
-    const want = L.theme === 'molar' ? Math.max(0, Math.min(1, (v.heroY / T - 19) / 5)) : 0; this.dark += (want - this.dark) * Math.min(1, v.dt * 3 + (v.dt === 0 ? 1 : 0)); const d = this.dark;
+    const want = Math.max(L.dark ? 0.72 : 0, L.theme === 'molar' ? Math.max(0, Math.min(1, (v.heroY / T - 19) / 5)) * (L.boss ? 0.6 : 1) : 0); this.dark += (want - this.dark) * Math.min(1, v.dt * 3 + (v.dt === 0 ? 1 : 0)); const d = this.dark;
     sun.intensity = this.base * (1 - d * 0.8); this.hemi.intensity = 0.42 - d * 0.25; this.rim.intensity = 1.3 - d * 0.8; this.scene.environmentIntensity = 0.36 - d * 0.22; this.lamp.intensity = d * 17; this.lamp.position.set(v.heroX / T, -v.heroY / T + 1.9, 4.2);
     this.hero.update(S.p, rig, v.heroX, v.heroY, v.t, v.dt); this.props.update(S, v.t, v.dt, v.brushHit, cx); this.grime.update(v.dt); this.bits.update(fx);
     if (this.flood) { this.flood.root.visible = S.sodaOn || (S.sodaDone && S.sodaY < v.y + v.h + 200); if (this.flood.root.visible) this.flood.update(-S.sodaY / T, v.t); }

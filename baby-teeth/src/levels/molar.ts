@@ -58,5 +58,5 @@ export function molar() {
   b.clear(38, 31, 5, 7); b.core(41, 38);
   b.bug(45, 35.4, 47);
   b.coin(53, 41.2); b.bubble(53, 40.8); b.bubble(56, 40.2);
-  return b.build({ id: 'molar', name: 'Cavity Caverns', tooth: 'First molar', theme: 'molar', blurb: 'Explore the caves and fill three cavities.', par: 210 });
+  return b.build({ id: 'molar', name: 'Cavity Caverns', tooth: 'First molar', theme: 'molar', blurb: 'Explore the caves and fill three cavities.', par: 210, spot: 18 });
 }

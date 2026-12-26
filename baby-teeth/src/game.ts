@@ -58,7 +58,8 @@ export class Game {
     if ((this.grimeWait -= dt) <= 0) { this.grimeWait = 0.25; this.findGrime(); }
     const h = this.L.hints.find(h => p.x > h.x && p.x < h.x + h.w && p.y > h.y - T && p.y < h.y + T * 9);
     if (h) this.hintKey = h.text;
-    this.hintA += ((h ? 1 : 0) - this.hintA) * Math.min(1, dt * 9);
+    if (this.S.bossOn) this.hintA *= 0.9;
+    this.hintA += ((h && !this.S.bossOn ? 1 : 0) - this.hintA) * Math.min(1, dt * 9);
   }
 
   private react(e: Ev) {
@@ -75,7 +76,7 @@ export class Game {
       case 'kill': { const col = { gunk: ['#c9c23c', '#a49a26'], bug: ['#ff9ed0', '#fff'], crust: ['#a5714a', '#d9a873'], sour: ['#ffd93b', '#d6f04a'] }[this.L.enemies[e.i].kind]; fx.burst(e.x, e.y, 16, col, 300, 140, 8); fx.ring(e.x, e.y, 70, '#fff', 0.25); fx.sparkle(e.x, e.y, 5, 60); this.freeze = 0.05; fx.shake = Math.max(fx.shake, 5); rig.squash(4); sound.fx('kill'); input.rumble(0.4, 80); break; }
       case 'hurt': fx.burst(e.x, e.y, 14, ['#fff', '#ff6f73', '#2fd0c5'], 300, 120); fx.shake = 11; this.freeze = 0.08; sound.fx('hurt'); input.rumble(0.9, 200); break;
       case 'die': fx.burst(e.x, e.y, 26, ['#fff', '#fff', '#ff6f73', '#2fd0c5'], 380, 260, 9); fx.shake = 10; sound.fx('die'); input.rumble(0.8, 260); break;
-      case 'respawn': rig.reset(this.S.p); this.px = e.x; this.py = e.y; fx.ring(e.x, e.y - 18, 70, '#b8fff6'); fx.sparkle(e.x, e.y - 20, 8, 60); sound.fx('respawn'); break;
+      case 'respawn': if (this.L.boss || this.L.chase) sound.play(this.S.chaseOn ? 'rush' : this.L.tune ?? this.L.theme); rig.reset(this.S.p); this.px = e.x; this.py = e.y; fx.ring(e.x, e.y - 18, 70, '#b8fff6'); fx.sparkle(e.x, e.y - 20, 8, 60); sound.fx('respawn'); break;
       case 'clean':
         this.stage.grime.clean(e.i);
         if (Math.random() < 0.55) fx.sparkle(e.x, e.y, 1, 40);
@@ -94,8 +95,18 @@ export class Game {
       case 'crumble': fx.burst(e.x, e.y + 14, 6, ['#e0a35c', '#a5672f'], 90, 0, 4); sound.fx('crumble'); break;
       case 'break': fx.burst(e.x, e.y + 16, 30, ['#b98352', '#6d4030', '#d9a873'], 380, 160, 10); fx.shake = 13; sound.fx('break'); break;
       case 'checkpoint': fx.sparkle(e.x, e.y - 50, 10, 70); fx.text(e.x, e.y - 105, 'Rinse!', '#b8fff6'); sound.fx('checkpoint'); break;
-      case 'fill': { const n = this.S.filled.filter(Boolean).length; fx.burst(e.x, e.y - 10, 30, ['#fff', '#2fd0c5', '#ff6f73'], 420, 260, 10); fx.sparkle(e.x, e.y - 20, 18, 150); fx.text(e.x, e.y - 90, `Cavity filled! ${n}/3`); fx.shake = 12; sound.fx('fill'); input.rumble(0.8, 300); break; }
+      case 'fill': { const n = this.S.filled.filter(Boolean).length; fx.burst(e.x, e.y - 10, 30, ['#fff', '#2fd0c5', '#ff6f73'], 420, 260, 10); fx.sparkle(e.x, e.y - 20, 18, 150); fx.text(e.x, e.y - 90, `Cavity filled! ${n}/${this.L.cores.length}`); fx.shake = 12; sound.fx('fill'); input.rumble(0.8, 300); break; }
       case 'drain': fx.text(e.x, e.y - 90, 'The soda is draining away', '#ffd9a0'); sound.fx('soda'); break;
+      case 'stuck': fx.burst(e.x, e.y, 5, ['#a8571c', '#e09a4a'], 120, 60, 5); sound.fx('stuck'); break;
+      case 'scrub': fx.burst(e.x, e.y - 6, 26, ['#a8571c', '#e09a4a', '#6a3010'], 420, 220, 9); fx.ring(e.x, e.y, 170, '#ffd9a0'); sound.fx('break'); break;
+      case 'chase': fx.shake = 14; sound.fx('soda'); sound.play('rush'); input.rumble(0.8, 700); break;
+      case 'chaseend': fx.burst(e.x, e.y, 60, ['#ee1a29', '#ff9e0d', '#0d9e99', '#cc298c', '#fff'], 620, 260, 13); fx.ring(e.x, e.y, 260, '#fff', 0.5); fx.shake = 20; fx.text(this.S.p.x, this.S.p.y - 120, 'It smashed! You made it!', '#ffe88a'); sound.fx('break'); sound.fx('gate'); input.rumble(1, 350); break;
+      case 'boss': fx.shake = 14; sound.fx('roar'); sound.play('boss'); input.rumble(0.7, 500); break;
+      case 'slam': fx.shake = 17; fx.ring(e.x, e.y, 200, '#ffd9a0', 0.4); fx.puff(e.x, e.y, 16); sound.fx('splat'); input.rumble(0.8, 160); break;
+      case 'bosshit': case 'bossdie': {
+        const last = e.k === 'bossdie', col = this.L.boss!.kind === 'king' ? ['#b98352', '#6d4030', '#ffcf3a'] : ['#ff5fae', '#ffc4e2', '#fff', '#ffcf3a'];
+        fx.burst(e.x, e.y, last ? 90 : 28, col, last ? 700 : 420, 260, last ? 14 : 9); fx.ring(e.x, e.y, last ? 320 : 150, '#fff', last ? 0.7 : 0.35); fx.shake = last ? 26 : 15; this.freeze = last ? 0.22 : 0.09; rig.squash(6); sound.fx(last ? 'break' : 'kill'); if (last) { sound.fx('fill'); sound.play(this.L.tune ?? this.L.theme); } input.rumble(1, last ? 600 : 180); break;
+      }
       case 'gate': fx.text(this.S.p.x, this.S.p.y - 140, 'The golden brush is free!', '#ffe88a'); sound.fx('gate'); break;
       case 'soda': fx.shake = 16; sound.fx('soda'); input.rumble(0.6, 700); break;
       case 'goal': fx.sparkle(e.x, e.y - 50, 40, 220, '#ffe88a'); fx.ring(e.x, e.y - 40, 190, '#fff', 0.6); fx.burst(e.x, e.y - 50, 40, ['#ff6f73', '#2fd0c5', '#ffcf3a', '#fff'], 480, 260, 8, 700); sound.fx('goal'); input.rumble(0.5, 400); break;
@@ -104,7 +115,8 @@ export class Game {
 
   private target() {
     const p = this.S.p, L = this.L, clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
-    return { x: clamp(p.x + this.cam.look - this.w / 2, L.w * T, this.w), y: clamp(p.y - VIEW_H * (L.theme === 'canine' ? 0.62 : 0.58), L.h * T, VIEW_H) };
+    const b = L.boss, arena = b && this.S.bossOn && this.S.bossHp > 0 ? clamp((b.x + b.x2) / 2 - this.w / 2, L.w * T, this.w) : null;   // keep the whole fight in view
+    return { x: arena ?? clamp(p.x + this.cam.look - this.w / 2, L.w * T, this.w), y: clamp(p.y - VIEW_H * (L.theme === 'canine' ? 0.62 : 0.58), L.h * T, VIEW_H) };
   }
   private snapCam() { const q = this.target(); this.cam.x = q.x; this.cam.y = q.y; }
   private moveCam(dt: number) {
@@ -146,9 +158,13 @@ export class Game {
       const s = at(q.x, q.y), dx = s.x - hx, dy = s.y - (hy - HEIGHT / 2), d = Math.hypot(dx, dy); if (d < reach + 70) return;
       g.save(); g.translate(Math.max(60, Math.min(w - 60, hx + dx / d * reach)), Math.max(110, Math.min(VIEW_H - 60, hy - HEIGHT / 2 + dy / d * reach))); g.rotate(Math.atan2(dy, dx)); g.globalAlpha = 0.75 + Math.sin(this.t * 5) * 0.2; g.shadowColor = col; g.shadowBlur = 16; g.beginPath(); g.moveTo(15, 0); g.lineTo(-9, -11); g.quadraticCurveTo(-3, 0, -9, 11); g.closePath(); g.fillStyle = col; g.fill(); g.restore();
     };
-    if (L.cores.length && !S.done) {
+    if ((L.cores.length || (L.boss && S.bossHp <= 0)) && !S.done) {
       const left = L.cores.filter((_, i) => !S.filled[i]).map(c => ({ x: c.x, y: c.y }));
       const q = left.length ? left.reduce((a, b) => (Math.hypot(a.x - S.p.x, a.y - S.p.y) < Math.hypot(b.x - S.p.x, b.y - S.p.y) ? a : b)) : L.goal; arrow(q, gateOpen(S) ? GOLD : '#d08bff', 112);
+    }
+    if (L.boss && S.bossOn && S.bossHp > 0) {
+      const bw2 = 420, x = w / 2 - bw2 / 2; label(g, L.boss.kind === 'king' ? 'King Tartar' : 'The Sugar Queen', w / 2, 104, 24, CREAM); g.fillStyle = 'rgba(20,2,14,.6)'; g.beginPath(); g.roundRect(x - 4, 120, bw2 + 8, 24, 12); g.fill();
+      for (let i = 0; i < L.boss.hp; i++) { const s = bw2 / L.boss.hp; if (i >= S.bossHp) continue; const f = g.createLinearGradient(0, 124, 0, 140); f.addColorStop(0, '#ffd36b'); f.addColorStop(1, '#e8482c'); g.fillStyle = f; g.beginPath(); g.roundRect(x + i * s + 2, 124, s - 4, 16, 8); g.fill(); }
     }
     if (this.grimeAt && !S.done) arrow(this.grimeAt, '#f0d050', 84);
     if (this.hintA > 0.02 && this.hintKey) {

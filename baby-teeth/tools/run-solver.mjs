@@ -1,12 +1,19 @@
-// Solves each level and checks its polish can reach 100%, side by side.
+// Solves each level and checks its polish can reach 100%, one job per processor core.
+// Pass level ids to check only those.
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
-await build({ entryPoints: { solve: 'baby-teeth/tools/solve-cli.ts', polish: 'baby-teeth/tools/polish-check.ts' }, bundle: true, platform: 'node', format: 'esm', outdir: '.scratch', outExtension: { '.js': '.mjs' }, logLevel: 'warning' });
-const ids = process.argv.length > 2 ? process.argv.slice(2) : ['incisor', 'canine', 'molar'];
-const codes = await Promise.all(ids.flatMap(id => ['solve', 'polish'].map(tool => ({ id, tool }))).map(({ id, tool }) => new Promise(done => {
+import { cpus } from 'node:os';
+await build({ entryPoints: { solve: 'baby-teeth/tools/solve-cli.ts', polish: 'baby-teeth/tools/polish-check.ts', ids: 'baby-teeth/src/levels/index.ts' }, bundle: true, platform: 'node', format: 'esm', outdir: '.scratch', outExtension: { '.js': '.mjs' }, logLevel: 'warning' });
+const { levels } = await import(new URL('../../.scratch/ids.mjs', import.meta.url));
+const ids = process.argv.length > 2 ? process.argv.slice(2) : levels.map(f => f().id);
+const jobs = ids.flatMap(id => ['solve', 'polish'].map(tool => ({ id, tool })));
+let bad = 0;
+const run = ({ id, tool }) => new Promise(done => {
   let out = '';
-  const c = spawn('node', ['--max-old-space-size=2500', `.scratch/${tool}.mjs`, id]);
+  const c = spawn('node', ['--max-old-space-size=3000', `.scratch/${tool}.mjs`, id]);
   c.stdout.on('data', d => (out += d)); c.stderr.on('data', d => (out += d));
-  c.on('close', code => { process.stdout.write(out); done(code ?? 1); });
-})));
-process.exit(codes.some(Boolean) ? 1 : 0);
+  c.on('close', code => { process.stdout.write(out); if (code) { bad++; console.log(`  ^ ${tool} ${id} FAILED`); } done(); });
+});
+await Promise.all(cpus().map(async () => { while (jobs.length) await run(jobs.shift()); }));
+console.log(bad ? `${bad} checks failed` : 'All checks passed');
+process.exit(bad ? 1 : 0);

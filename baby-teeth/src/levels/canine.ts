@@ -64,5 +64,5 @@ export function canine() {
   b.fill(12, 9, 8, 1); b.ledge(20, 11, 3);
   b.clear(12, 9, 8, 1); b.fill(11, 9, 4, 1); b.ledge(15, 9, 5);
   b.goalAt(13, 9);
-  return b.build({ id: 'canine', name: 'Fang Tower', tooth: 'Canine', theme: 'canine', blurb: 'Climb to the tip before the soda gets you.', par: 110 });
+  return b.build({ id: 'canine', name: 'Fang Tower', tooth: 'Canine', theme: 'canine', blurb: 'Climb to the tip before the soda gets you.', par: 110, spot: 12, route: [[19, 121], [27, 118], [18, 115], [10, 113], [4, 110], [24, 98], [28, 95], [22, 92], [6, 88], [16, 79], [24, 77], [28, 74], [7, 63], [26, 51], [7, 35], [14, 28], [9, 18]] });
 }

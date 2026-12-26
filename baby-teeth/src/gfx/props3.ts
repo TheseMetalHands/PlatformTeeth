@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ACID, Enemy, Level, ONEWAY, SPIKE, T, TARTAR, enemyPos, moverPos, ropeEnd, sourShot } from '../level';
 import { BUBBLE_BACK, CRUMBLE_BACK, CRUMBLE_HOLD, SimState, bubbleReady, crumbleSolid, gateOpen } from '../sim';
+import { Extras } from './extras';
 import { NOISE, biscuit, candyGlass, cotton, dress, eyeGlow, film, gloss, gold, ink, slime, sugar, tartarRock, wood } from './materials';
 
-const ball = new THREE.SphereGeometry(1, 28, 20), U = 1 / T;
+export const ball = new THREE.SphereGeometry(1, 28, 20), U = 1 / T;
 type V3 = [number, number, number];
-const mesh = (g: THREE.BufferGeometry, m: THREE.Material, p: V3 = [0, 0, 0], s: V3 | number = 1, shadow = true) => { const o = new THREE.Mesh(g, m); o.position.set(...p); if (typeof s === 'number') o.scale.setScalar(s); else o.scale.set(...s); o.castShadow = shadow; o.receiveShadow = shadow; return o; };
-const h1 = (n: number) => { const s = Math.sin(n * 91.7 + 4.1) * 43758.5; return s - Math.floor(s); };
+export const mesh = (g: THREE.BufferGeometry, m: THREE.Material, p: V3 = [0, 0, 0], s: V3 | number = 1, shadow = true) => { const o = new THREE.Mesh(g, m); o.position.set(...p); if (typeof s === 'number') o.scale.setScalar(s); else o.scale.set(...s); o.castShadow = shadow; o.receiveShadow = shadow; return o; };
+export const h1 = (n: number) => { const s = Math.sin(n * 91.7 + 4.1) * 43758.5; return s - Math.floor(s); };
 
 /** Shared materials for one level. */
 export function kit() {
@@ -17,7 +18,7 @@ export function kit() {
 }
 export type Kit = ReturnType<typeof kit>;
 
-function eyes(k: Kit, gap: number, r: number, lid?: THREE.Material) {
+export function eyes(k: Kit, gap: number, r: number, lid?: THREE.Material) {
   const g = new THREE.Group();
   for (const s of [-1, 1]) {
     const e = new THREE.Group(); e.position.x = s * gap; e.add(mesh(ball, k.white, [0, 0, 0], r), mesh(ball, k.ink, [0.12 * r, -0.05 * r, r * 0.72], [r * 0.48, r * 0.52, r * 0.36]), mesh(ball, new THREE.MeshBasicMaterial({ color: 0xffffff }), [-0.05 * r, r * 0.2, r * 1.03], r * 0.12, false));
@@ -26,7 +27,7 @@ function eyes(k: Kit, gap: number, r: number, lid?: THREE.Material) {
   }
   return g;
 }
-function lumpy(r: number, seed: number, amp: number, detail = 5, spikes = 0) {
+export function lumpy(r: number, seed: number, amp: number, detail = 5, spikes = 0) {
   const g = new THREE.IcosahedronGeometry(r, detail), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); const w = Math.sin(n.x * 5 + seed) * Math.sin(n.y * 6 + seed * 2) * Math.sin(n.z * 5.5 + seed * 3) + 0.5 * Math.sin(n.x * 11 - n.y * 9 + seed); const s = spikes ? Math.max(0, Math.sin(n.x * 7.3 + seed) * Math.sin(n.y * 7.1 + 1) * Math.cos(n.z * 6.7)) ** 1.5 * spikes : 0; v.multiplyScalar(1 + w * amp + s); p.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); return g;
@@ -115,7 +116,7 @@ export class Props3 {
   root = new THREE.Group(); private k = kit(); foes: Foe[]; private films: THREE.ShaderMaterial[] = [];
   private tartar: { g: number; o: THREE.Object3D }[] = []; private movers: THREE.Object3D[] = []; private crumbles: THREE.Object3D[] = []; private bubbles: THREE.Object3D[] = [];
   private brushes: THREE.Object3D[] = []; private ropes: { line: THREE.Mesh; ring: THREE.Object3D }[] = []; private zips: { m: THREE.Mesh; build: (sag: number) => THREE.BufferGeometry; sag: number }[] = []; private picks: THREE.Object3D[] = [];
-  private cups: { flag: THREE.Mesh; water: THREE.Mesh }[] = []; private cores: { open: THREE.Object3D; full: THREE.Object3D; light: THREE.PointLight }[] = []; private goal: THREE.Object3D; private cage: THREE.Mesh; private rays: THREE.Mesh; private pools: { p: SodaPool; y: number }[] = [];
+  private cups: { flag: THREE.Mesh; water: THREE.Mesh }[] = []; private cores: { open: THREE.Object3D; full: THREE.Object3D; light: THREE.PointLight }[] = []; private goal: THREE.Object3D; private cage: THREE.Mesh; private rays: THREE.Mesh; private pools: { p: SodaPool; y: number }[] = []; private extras: Extras;
 
   constructor(private L: Level) {
     const { root, k } = this, tileAt = (x: number, y: number) => L.tiles[y * L.w + x];
@@ -152,6 +153,7 @@ export class Props3 {
       const fill = dress(gloss(0xffffff, 0.18, { clearcoat: 1 }), { color: 'float s=fract(atan(vOp.z,vOp.x)/6.2832+vOp.y*.7); float w=fwidth(s)+.01; diffuseColor.rgb=mix(vec3(.97,.98,1.),vec3(.01,.60,.56),smoothstep(.1-w,.1+w,s)*(1.-smoothstep(.3-w,.3+w,s))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.09,.11),smoothstep(.45-w,.45+w,s)*(1.-smoothstep(.56-w,.56+w,s)));', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.15+.4*pow(1.-ndv,2.));' });
       full.add(mesh(ball, fill, [0, 0.02, 0], [1.15, 0.34, 0.95]), mesh(ball, fill, [0, 0.24, 0], [0.72, 0.3, 0.62]), mesh(ball, fill, [0, 0.48, 0], [0.32, 0.26, 0.3])); g.add(open, full); const light = new THREE.PointLight(0xa040ff, 14, 9, 1.8); light.position.set(0, 1.4, 1.6); g.add(light); root.add(g); this.cores.push({ open, full, light });
     }
+    this.extras = new Extras(L, k); root.add(this.extras.root);
     this.goal = goldBrush(k); this.goal.position.set(L.goal.x * U, -L.goal.y * U, 0); root.add(this.goal); const cm = film(0xb57bff); this.films.push(cm); this.cage = mesh(new THREE.SphereGeometry(1.5, 40, 28), cm, [L.goal.x * U, -L.goal.y * U + 1.3, 0], 1, false); root.add(this.cage);
     this.rays = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec2 v; uniform float uT; ${NOISE} void main(){ float r=length(v)*2., a=atan(v.y,v.x); float k=.5+.5*sin(a*9.+uT*.5); k*=.5+.5*sin(a*5.-uT*.8); float f=(1.-smoothstep(.05,1.,r)); gl_FragColor=vec4(vec3(1.,.74,.28)*(k*f*f*.55+f*f*f*f*.55),1.); }` })); this.rays.position.set(L.goal.x * U, -L.goal.y * U + 1.3, -0.9); root.add(this.rays);
@@ -170,6 +172,7 @@ export class Props3 {
     this.cups.forEach((c, i) => { const on = S.checkpoint === i, m = c.flag.material as THREE.MeshPhysicalMaterial; m.color.set(on ? 0x0fb8ab : 0x8d7f8a); c.water.visible = on; if (near(L.checkpoints[i].x * U)) { const p = c.flag.geometry.attributes.position; for (let j = 0; j < p.count; j++) { const u = (j % 15) / 14; p.setZ(j, Math.sin(u * 7 - t * (on ? 7 : 2)) * 0.1 * u); p.setY(j, (0.25 - Math.floor(j / 15) * 0.125) * (1 - u * 0.3) - (on ? 0 : u * u * 0.5)); } p.needsUpdate = true; c.flag.geometry.computeVertexNormals(); } });
     this.cores.forEach((c, i) => { const f = !!S.filled[i]; c.open.visible = !f; c.full.visible = f; c.open.scale.set(1 + Math.sin(t * 3) * 0.02, 1 + Math.sin(t * 3 + 1) * 0.04, 1); c.light.color.set(f ? 0x7fffee : 0xa040ff); });
     const open = gateOpen(S); this.cage.visible = !open; this.rays.visible = open; this.goal.position.y = -L.goal.y * U + (open ? 0.12 + Math.sin(t * 2.6) * 0.09 : 0); this.goal.rotation.y = open ? t * 1.1 : 0.4;
+    this.extras.update(S, t, dt, camX);
     for (const p of this.pools) p.p.update(p.y, t);
   }
 }

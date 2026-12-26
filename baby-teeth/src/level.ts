@@ -7,6 +7,9 @@ export const EMPTY = 0, SOLID = 1, ONEWAY = 2, TARTAR = 3, SPIKE = 4, ACID = 5;
 // Slopes: gentle ones span two tiles, steep ones span one.
 export const UP_LO = 10, UP_HI = 11, DN_HI = 12, DN_LO = 13, UP_45 = 14, DN_45 = 15;
 
+/** Marks slippery ice-lolly frost in `coat`. */
+export const FROST = 255;
+
 export const isSlope = (t: number) => t >= 10;
 
 /** Height of a slope's surface above the tile's floor, for fx in 0..1 across the tile. */
@@ -40,22 +43,40 @@ export interface Pickup { kind: 'mint' | 'coin' | 'heart'; x: number; y: number;
 export interface Core { x: number; y: number; }
 export interface Checkpoint { x: number; y: number; }
 export interface Hint { x: number; y: number; w: number; text: string; }
+/** Air on the move: a yawn blowing sideways (fx) or a fizzy fountain pushing up (fy). `on` is the share of each period it blows. */
+export interface Gust { x: number; y: number; w: number; h: number; fx: number; fy: number; period: number; on: number; phase: number; }
+/** A run of sticky toffee on the enamel. One splat scrubs the whole patch off. */
+export interface Toffee { x: number; y: number; w: number; }
+/** A giant gobstopper that rolls after the hero. `ys` is the height it rolls at, per column. */
+export interface Chase { trigger: number; start: number; stop: number; speed: number; r: number; ys: Float32Array; }
+export interface Boss { kind: 'queen' | 'king'; x: number; x2: number; y: number; hp: number; }
 export interface Soda { triggerY: number; startY: number; stopY: number; speed: number; }
 
 export type Theme = 'incisor' | 'canine' | 'molar';
+export type Mood = 'peach' | 'violet' | 'amber' | 'mint' | 'candy' | 'night' | 'frost' | 'ember';
+export type Tune = Theme | 'rush' | 'night' | 'boss';
+export interface Meta {
+  id: string; name: string; tooth: string; theme: Theme; blurb: string; par: number;
+  /** Which of the 20 map teeth it sits on: ten upper, then ten lower, left to right. */
+  spot: number; mood?: Mood; tune?: Tune; dark?: boolean;
+  /** Ledges the test bot visits in order, for open climbs where its search needs a nudge. */
+  route?: [number, number][];
+  /** The same, on the way to a given cavity. */
+  way?: Record<number, [number, number][]>;
+}
 
-export interface Level {
-  id: string; name: string; tooth: string; theme: Theme; blurb: string;
+export interface Level extends Meta {
   w: number; h: number; tiles: Uint8Array;
   start: { x: number; y: number }; goal: { x: number; y: number };
   enemies: Enemy[]; movers: Mover[]; crumbles: Crumble[]; bubbles: Bubble[]; brushes: Brush[];
   zips: Zip[]; ropes: Rope[]; pickups: Pickup[]; cores: Core[]; checkpoints: Checkpoint[]; hints: Hint[];
-  soda: Soda | null;
+  soda: Soda | null; gusts: Gust[]; toffees: Toffee[]; chase: Chase | null; boss: Boss | null;
+  /** What coats each surface tile: a toffee patch number from 1, or FROST. */
+  coat: Uint8Array;
   /** Tartar group per tile, so a splat clears a whole lump at once. 0 means none. */
   breakGroup: Uint8Array; breakCount: number;
   /** Surface tiles that start grimy, indexed like `tiles`. */
   polishable: Uint8Array; polishTotal: number;
-  par: number;
 }
 
 export class LevelBuilder {
@@ -63,7 +84,8 @@ export class LevelBuilder {
   enemies: Enemy[] = []; movers: Mover[] = []; crumbles: Crumble[] = []; bubbles: Bubble[] = [];
   brushes: Brush[] = []; zips: Zip[] = []; ropes: Rope[] = []; pickups: Pickup[] = [];
   cores: Core[] = []; checkpoints: Checkpoint[] = []; hints: Hint[] = [];
-  soda: Soda | null = null;
+  soda: Soda | null = null; gusts: Gust[] = []; toffees: Toffee[] = []; boss: Boss | null = null;
+  private frost: [number, number, number][] = []; private rolling: Omit<Chase, 'ys'> | null = null;
   start = { x: 0, y: 0 }; goal = { x: 0, y: 0 };
 
   constructor(public w: number, public h: number) { this.tiles = new Uint8Array(w * h); }
@@ -99,6 +121,14 @@ export class LevelBuilder {
   rope(x: number, y: number, len: number, amp = 0.8, period = 2.8, phase = 0) {
     this.ropes.push({ x: x * T, y: y * T, len: len * T, amp, period, phase });
   }
+  /** Fizzy fountain: `h` tiles tall, rising from y. */
+  fountain(x: number, y: number, w: number, h: number, period = 3, on = 1, phase = 0) { this.gusts.push({ x: x * T, y: (y - h) * T, w: w * T, h: h * T, fx: 0, fy: -560, period, on, phase }); }
+  /** A yawn blowing through a region: positive to the right. */
+  wind(x: number, y: number, w: number, h: number, force: number, period = 4, on = 0.5, phase = 0) { this.gusts.push({ x: x * T, y: y * T, w: w * T, h: h * T, fx: force, fy: 0, period, on, phase }); }
+  toffee(x: number, y: number, w: number) { this.toffees.push({ x, y, w }); }
+  ice(x: number, y: number, w: number) { this.frost.push([x, y, w]); }
+  gobstopper(trigger: number, start: number, stop: number, speed: number, r = 2.4) { this.rolling = { trigger: trigger * T, start: start * T, stop: stop * T, speed, r: r * T }; }
+  bossAt(kind: Boss['kind'], x: number, x2: number, y: number, hp = 3) { this.boss = { kind, x: x * T, x2: x2 * T, y: y * T, hp }; }
   gunk(x: number, y: number, x2: number, period = 0) {
     this.enemy('gunk', x, y, x2, 0, period || Math.max(2, Math.abs(x2 - x) * T * 2 / 80));
   }
@@ -118,7 +148,7 @@ export class LevelBuilder {
   coin(x: number, y: number) { this.pickups.push({ kind: 'coin', x: x * T, y: y * T }); }
   heart(x: number, y: number) { this.pickups.push({ kind: 'heart', x: x * T, y: y * T }); }
 
-  build(meta: Pick<Level, 'id' | 'name' | 'tooth' | 'theme' | 'blurb' | 'par'>): Level {
+  build(meta: Meta): Level {
     const { w, h, tiles } = this;
     const at = (x: number, y: number) => (x < 0 || x >= w || y >= h ? SOLID : y < 0 ? EMPTY : tiles[y * w + x]);
     const breakGroup = new Uint8Array(w * h);
@@ -143,6 +173,17 @@ export class LevelBuilder {
       const t = at(x, y), above = at(x, y - 1);
       if ((isSlope(t) || t === SOLID) && above === EMPTY) { polishable[y * w + x] = 1; polishTotal++; }
     }
+    // Coats sit on whichever tile is the surface in each column.
+    const coat = new Uint8Array(w * h);
+    const lay = (x: number, y: number, n: number, id: number) => { for (let i = x; i < x + n; i++) for (const j of [y - 1, y, y + 1, y - 2, y + 2, y + 3, y + 4]) if (polishable[j * w + i]) { coat[j * w + i] = id; break; } };
+    for (const [x, y, n] of this.frost) lay(x, y, n, FROST);
+    this.toffees.forEach((q, i) => lay(q.x, q.y, q.w, i + 1));
+    let chase: Chase | null = null;
+    if (this.rolling) {
+      const top = Array.from({ length: w }, (_, x) => { for (let y = 1; y < h; y++) if (at(x, y) === SOLID || isSlope(at(x, y))) return y; return h; }), ys = new Float32Array(w);
+      for (let x = 0; x < w; x++) { let y = h; for (let i = Math.max(0, x - 2); i <= Math.min(w - 1, x + 2); i++) y = Math.min(y, top[i]); ys[x] = y < h ? y : x ? ys[x - 1] / T : 0; ys[x] *= T; }
+      chase = { ...this.rolling, ys };
+    }
     for (const e of this.enemies) if (e.kind === 'sour') {
       let k = 0.15;
       for (; k < 3; k += 1 / 60) {
@@ -151,9 +192,9 @@ export class LevelBuilder {
       }
       e.shotLife = k;
     }
-    const { enemies, movers, crumbles, bubbles, brushes, zips, ropes, pickups, cores, checkpoints, hints, soda, start, goal } = this;
+    const { enemies, movers, crumbles, bubbles, brushes, zips, ropes, pickups, cores, checkpoints, hints, soda, start, goal, gusts, boss } = this, toffees = this.toffees.map(q => ({ x: q.x * T, y: q.y * T, w: q.w * T }));
     return { ...meta, w, h, tiles, start, goal, enemies, movers, crumbles, bubbles, brushes, zips, ropes, pickups, cores,
-      checkpoints, hints, soda, breakGroup, breakCount, polishable, polishTotal };
+      checkpoints, hints, soda, gusts, toffees, chase, boss, coat, breakGroup, breakCount, polishable, polishTotal };
   }
 }
 
@@ -165,6 +206,8 @@ export class GroundPath {
   }
   flat(n: number) { for (let i = 0; i < n; i++) this.col(this.y); return this; }
   /** Gentle rise of n tiles over 2n columns. */
+  /** Flat ground under a patch of toffee. Keep patches to 7 or fewer. */
+  toffee(n: number) { this.b.toffee(this.x, this.y, n); return this.flat(n); }
   up(n = 1) {
     for (let i = 0; i < n; i++) {
       this.b.set(this.x, this.y - 1, UP_LO); this.col(this.y);
@@ -215,4 +258,32 @@ export function shotPos(e: Enemy, age: number) {
 export function sourShot(e: Enemy, t: number) {
   const age = ((t / e.period + e.phase) % 1) * e.period;
   return age < e.shotLife ? shotPos(e, age) : null;
+}
+
+/** How hard a gust is blowing, 0 to 1, easing in and out. */
+export function gustPower(g: Gust, t: number) {
+  if (g.on >= 1) return 1;
+  const k = (t / g.period + g.phase) % 1, edge = 0.25 / g.period;
+  return Math.max(0, Math.min(1, k / edge, (g.on - k) / edge));
+}
+/** Centre of the gobstopper when it has rolled to x. */
+export function chaseY(c: Chase, x: number) {
+  const f = Math.max(0, Math.min(c.ys.length - 1.001, x / T - 0.5)), i = Math.floor(f), k = f - i;
+  return c.ys[i] + (c.ys[i + 1] - c.ys[i]) * k * k * (3 - 2 * k) - c.r;
+}
+
+export const KING_WIND = 0.8, KING_HOP = 0.75, KING_DIZZY = 2, KING_CYCLE = 4, QUEEN_CYCLE = 5.4, QUEEN_DROPS = [0.9, 1.8, 3.6, 4.5];
+const STOPS = [0.5, 0.14, 0.84, 0.4, 0.72, 0.12, 0.55, 0.88, 0.25];
+/** Where the boss is, `t` seconds into its `n`th round. `wave` is how far King Tartar's shockwaves have run, or -1. */
+export function bossPos(b: Boss, n: number, t: number) {
+  const span = b.x2 - b.x;
+  if (b.kind === 'queen') { const a = t / QUEEN_CYCLE * Math.PI * 2; return { x: b.x + span * (0.5 + 0.38 * Math.sin(a)), y: b.y - T * (3.2 + 1.8 * Math.cos(a * 2)), dizzy: false, air: true, wave: -1 }; }
+  const from = STOPS[n % 9], to = STOPS[(n + 1) % 9], k = Math.max(0, Math.min(1, (t - KING_WIND) / KING_HOP)), down = t - KING_WIND - KING_HOP;
+  return { x: b.x + span * (from + (to - from) * k), y: b.y - T * 4.4 * 4 * k * (1 - k), dizzy: down > 0 && down < KING_DIZZY, air: k > 0 && k < 1, wave: down > 0 && down < 1.4 ? 64 + down * 330 : -1 };
+}
+/** Gumdrops the queen has in the air. */
+export function queenDrops(b: Boss, t: number) {
+  const out: { x: number; y: number; age: number }[] = [];
+  for (const d of QUEEN_DROPS) { const age = t - d; if (age < 0) continue; const q = bossPos(b, 0, d), y = q.y + 30 + 430 * age * age; if (y < b.y - 8) out.push({ x: q.x, y, age }); }
+  return out;
 }

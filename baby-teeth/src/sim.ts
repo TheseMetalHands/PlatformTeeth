@@ -1,7 +1,7 @@
 // The game rules. `step` advances a SimState by one fixed tick and has no knowledge of
 // drawing or sound; it reports what happened through `events`.
 import {
-  ACID, EMPTY, Level, ONEWAY, SOLID, SPIKE, T, TARTAR, enemyPos, isSlope, moverPos, ropeEnd, slopeHeight, sourShot,
+  ACID, EMPTY, FROST, KING_CYCLE, Level, ONEWAY, QUEEN_CYCLE, SOLID, SPIKE, T, TARTAR, bossPos, chaseY, enemyPos, gustPower, isSlope, moverPos, queenDrops, ropeEnd, slopeHeight, sourShot,
 } from './level';
 
 export const DT = 1 / 120;
@@ -35,12 +35,16 @@ export interface SimState {
   clean: Uint8Array; cleanCount: number;
   checkpoint: number; faints: number;
   sodaOn: boolean; sodaY: number; sodaDone: boolean;
+  /** Toffee patches already splatted off. */
+  scrubbed: Uint8Array;
+  chaseOn: boolean; chaseX: number; chaseDone: boolean;
+  bossOn: boolean; bossHp: number; bossT: number; bossN: number; bossInv: number;
   done: boolean;
 }
 
 export type Ev =
-  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'gate' | 'splatjump'; x: number; y: number; v?: number }
-  | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'clean' | 'break'; x: number; y: number; i: number };
+  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'gate' | 'splatjump' | 'chase' | 'chaseend' | 'boss' | 'bosshit' | 'bossdie' | 'slam' | 'stuck'; x: number; y: number; v?: number }
+  | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'clean' | 'break' | 'scrub'; x: number; y: number; i: number };
 
 const NEVER = -100;
 
@@ -56,11 +60,13 @@ export function newState(L: Level): SimState {
     killed: new Uint8Array(L.enemies.length), broken: new Uint8Array(L.breakCount + 1),
     taken: new Uint8Array(L.pickups.length), filled: new Uint8Array(L.cores.length),
     clean: new Uint8Array(L.tiles.length), cleanCount: 0,
-    checkpoint: -1, faints: 0, sodaOn: false, sodaY: L.soda ? L.soda.startY : 1e9, sodaDone: false, done: false,
+    checkpoint: -1, faints: 0, sodaOn: false, sodaY: L.soda ? L.soda.startY : 1e9, sodaDone: false,
+    scrubbed: new Uint8Array(L.toffees.length), chaseOn: false, chaseX: L.chase ? L.chase.start : 0, chaseDone: false,
+    bossOn: false, bossHp: L.boss ? L.boss.hp : 0, bossT: 0, bossN: 0, bossInv: 0, done: false,
   };
 }
 
-export const gateOpen = (S: SimState) => S.filled.every(Boolean);
+export const gateOpen = (S: SimState) => S.bossHp <= 0 && S.filled.every(Boolean);
 export const crumbleSolid = (S: SimState, i: number) => {
   const a = S.t - S.crumbles[i];
   return a < CRUMBLE_HOLD || a > CRUMBLE_BACK;
@@ -96,17 +102,20 @@ export function step(L: Level, S: SimState, c: Controls, ev: Ev[]) {
     ride(L, S, c, ev);
   } else {
     // --- Horizontal intent
-    const want = p.lock > 0 ? 0 : c.x;
+    const want = p.lock > 0 ? 0 : c.x, coat = p.grounded ? coatUnder(L, S) : 0, sticky = coat > 0 && coat !== FROST;
+    let wind = 0, lift = 0;
+    for (const g of L.gusts) if (p.x > g.x && p.x < g.x + g.w && p.y > g.y && p.y - HEIGHT < g.y + g.h) { const k = gustPower(g, S.t); wind += g.fx * k; if (g.fy && k > 0.5) lift = g.fy; }
     if (p.dashT > 0) {
       p.dashT -= dt; p.vx = p.face * DASH; p.vy = 0;
       if (p.dashT <= 0) p.vx = p.face * RUN;
     } else if (p.splat) {
       p.vx *= 1 - 10 * dt;
     } else if (p.lock <= 0) {
-      const target = want * RUN;
+      const target = want * RUN * (sticky ? 0.45 : coat === FROST ? 1.3 : 1) + wind;
       const push = want !== 0 && (Math.sign(want) !== Math.sign(p.vx) || Math.abs(p.vx) < Math.abs(target));
-      const rate = p.grounded ? (push ? GROUND_ACC : GROUND_DEC) : push ? AIR_ACC : want !== 0 ? 500 : AIR_DEC;
+      const rate = coat === FROST ? (push ? 900 : want ? 200 : 260) : wind ? 2400 : p.grounded ? (push ? GROUND_ACC : GROUND_DEC) : push ? AIR_ACC : want !== 0 ? 500 : AIR_DEC;
       p.vx = approach(p.vx, target, rate * dt);
+      if (coat === FROST) { const t = L.tiles[Math.floor((p.y - 1) / T) * L.w + Math.floor(p.x / T)]; if (isSlope(t)) p.vx = Math.max(-640, Math.min(640, p.vx + (t === 10 || t === 11 || t === 14 ? -900 : 900) * dt)); }
       if (want) p.face = Math.sign(want);
     }
 
@@ -124,6 +133,7 @@ export function step(L: Level, S: SimState, c: Controls, ev: Ev[]) {
       if (!c.jump && p.vy < 0 && p.cut) { p.vy *= 0.45; p.cut = false; }
       const g = p.vy < 0 ? (Math.abs(p.vy) < 90 && c.jump ? G_UP * 0.55 : G_UP) : G_DOWN;
       p.vy = Math.min(MAX_FALL, p.vy + g * dt);
+      if (lift) { p.vy = approach(p.vy, lift, 7000 * dt); p.cut = false; p.canDash = true; }
       if (p.wall && p.vy > SLIDE && !p.grounded) p.vy = approach(p.vy, SLIDE, 5200 * dt);
     }
 
@@ -133,7 +143,8 @@ export function step(L: Level, S: SimState, c: Controls, ev: Ev[]) {
         if (c.y > 0.5 && p.grounded && standingOnLedge(L, S, tile)) { p.dropT = 0.2; p.grounded = false; p.y += 4; p.jbuf = 0; }
         else {
           const big = p.splatJumpT > 0;
-          p.vy = big ? -SPLAT_JUMP : -JUMP;
+          p.vy = big ? -SPLAT_JUMP : sticky ? -JUMP * 0.74 : -JUMP;
+          if (sticky) ev.push({ k: 'stuck', x: p.x, y: p.y });
           if (p.dashT > 0) { p.dashT = 0; p.vx = p.face * 520; }
           p.cut = !big; p.jbuf = 0; p.coyote = 0; p.grounded = false; p.slope = false; p.mover = -1; p.splat = 0; p.splatJumpT = 0;
           ev.push({ k: big ? 'splatjump' : 'jump', x: p.x, y: p.y });
@@ -149,6 +160,8 @@ export function step(L: Level, S: SimState, c: Controls, ev: Ev[]) {
   }
 
   touch(L, S, ev, tile, c);
+  if (L.chase) chase(L, S, ev);
+  if (L.boss) boss(L, S, c, ev);
 
   // --- Rising soda
   if (L.soda) {
@@ -163,6 +176,41 @@ export function step(L: Level, S: SimState, c: Controls, ev: Ev[]) {
     if (S.sodaDone) S.sodaY += 700 * dt;
   }
   if (p.y > L.h * T + 60) die(S, ev);
+}
+
+/** The coat on the surface the hero is standing on, if it hasn't been scrubbed off. */
+function coatUnder(L: Level, S: SimState) {
+  const tx = Math.floor(S.p.x / T); if (tx < 0 || tx >= L.w || S.p.mover >= 0) return 0;
+  for (const y of [S.p.y - 1, S.p.y + 2]) { const ty = Math.floor(y / T); if (ty < 0 || ty >= L.h) continue; const k = L.coat[ty * L.w + tx]; if (k) return k === FROST || !S.scrubbed[k - 1] ? k : 0; }
+  return 0;
+}
+
+function chase(L: Level, S: SimState, ev: Ev[]) {
+  const q = L.chase!, p = S.p;
+  if (!S.chaseOn) { if (!S.chaseDone && p.x > q.trigger) { S.chaseOn = true; ev.push({ k: 'chase', x: p.x, y: p.y }); } return; }
+  S.chaseX += q.speed * (p.x - S.chaseX > T * 13 ? 1.7 : 1) * DT;
+  if (S.chaseX > q.stop) { S.chaseOn = false; S.chaseDone = true; ev.push({ k: 'chaseend', x: S.chaseX, y: chaseY(q, S.chaseX) }); return; }
+  if (Math.hypot(S.chaseX - p.x, chaseY(q, S.chaseX) - (p.y - HEIGHT / 2)) < q.r + 8 || p.x < S.chaseX - q.r) die(S, ev);
+}
+
+function boss(L: Level, S: SimState, c: Controls, ev: Ev[]) {
+  const b = L.boss!, p = S.p; if (S.bossHp <= 0 || p.dead > 0) return;
+  if (!S.bossOn) { if (p.x > b.x && p.x < b.x2 && p.y > b.y - T * 9 && p.y < b.y + T) { S.bossOn = true; S.bossInv = 0.6; ev.push({ k: 'boss', x: p.x, y: p.y }); } return; }
+  const was = bossPos(b, S.bossN, S.bossT); S.bossInv -= DT; S.bossT += DT * (1 + (b.hp - S.bossHp) * 0.18);
+  const len = b.kind === 'king' ? KING_CYCLE : QUEEN_CYCLE; if (S.bossT >= len) { S.bossT -= len; S.bossN++; }
+  const q = bossPos(b, S.bossN, S.bossT), my = p.y - HEIGHT / 2; if (was.air && !q.air) ev.push({ k: 'slam', x: q.x, y: q.y });
+  const hit = () => { S.bossHp--; S.bossInv = 1.3; p.vy = -820; p.splat = 0; p.dashT = 0; p.cut = false; p.canDash = true; p.grounded = false; ev.push({ k: S.bossHp > 0 ? 'bosshit' : 'bossdie', x: q.x, y: q.y - 40 }); if (gateOpen(S)) ev.push({ k: 'gate', x: L.goal.x, y: L.goal.y }); };
+  if (b.kind === 'queen') {
+    for (const d of queenDrops(b, S.bossT)) if (p.dashT <= 0 && Math.hypot(d.x - p.x, d.y - my) < 32) hurt(S, ev, Math.sign(p.x - d.x) || 1);
+    if (Math.abs(q.x - p.x) > 58 || Math.abs(q.y - my) > 56 || S.bossInv > 0) return;
+    if (p.dashT > 0 || p.splat === 2 || (p.vy > 0 && p.y < q.y + 14)) hit(); else hurt(S, ev, Math.sign(p.x - q.x) || 1);
+    return;
+  }
+  if (q.wave > 0 && p.y > b.y - 34 && p.y < b.y + 20) for (const s of [-1, 1]) if (Math.abs(q.x + s * q.wave - p.x) < 26 && q.x + s * q.wave > b.x && q.x + s * q.wave < b.x2) hurt(S, ev, s);
+  if (Math.abs(q.x - p.x) > 74 || p.y < q.y - 112 || p.y - HEIGHT > q.y) return;
+  if (q.dizzy && p.splat === 2 && S.bossInv <= 0) hit();
+  else if (p.vy > 0 && p.y < q.y - 60) { p.vy = c.jump ? -780 : -600; p.splat = 0; p.cut = false; p.canDash = true; ev.push({ k: 'bounce', x: p.x, y: p.y }); }
+  else if (!q.dizzy && S.bossInv <= 0) hurt(S, ev, Math.sign(p.x - q.x) || 1);
 }
 
 function approach(v: number, to: number, by: number) { return v < to ? Math.min(to, v + by) : Math.max(to, v - by); }
@@ -303,6 +351,7 @@ function polish(L: Level, S: SimState, ev: Ev[], r: number, x = S.p.x, y = S.p.y
     for (let y = ty - (r ? 2 : 1); y <= ty + (r ? 2 : 0); y++) {
       if (y < 0 || y >= L.h) continue;
       const i = y * L.w + x;
+      const k = L.coat[i]; if (k && k !== FROST && !S.scrubbed[k - 1]) continue;   // toffee has to be splatted off first
       if (L.polishable[i] && !S.clean[i]) {
         S.clean[i] = 1; S.cleanCount++;
         ev.push({ k: 'clean', i, x: (x + 0.5) * T, y: y * T });
@@ -315,6 +364,10 @@ function splatLand(L: Level, S: SimState, ev: Ev[], tile: (x: number, y: number)
   const p = S.p;
   p.splat = 0; p.splatJumpT = 0.22; p.vx = 0;
   ev.push({ k: 'splat', x: p.x, y: p.y });
+  for (let x = Math.floor(p.x / T) - 1; x <= Math.floor(p.x / T) + 1; x++) for (let y = Math.floor((p.y + 2) / T) - 1; y <= Math.floor((p.y + 2) / T); y++) {
+    const k = x >= 0 && x < L.w && y >= 0 && y < L.h ? L.coat[y * L.w + x] : 0; if (!k || k === FROST || S.scrubbed[k - 1]) continue;
+    S.scrubbed[k - 1] = 1; const q = L.toffees[k - 1]; ev.push({ k: 'scrub', i: k - 1, x: q.x + q.w / 2, y: p.y }); for (let i = q.x + T / 2; i < q.x + q.w; i += T) polish(L, S, ev, 0, i, p.y);
+  }
   polish(L, S, ev, 3);
   const ty = Math.floor((p.y + 2) / T);
   for (const dx of [-HALF_W, 0, HALF_W]) {
@@ -467,9 +520,11 @@ function die(S: SimState, ev: Ev[], already = false) {
 
 function respawn(L: Level, S: SimState, ev: Ev[]) {
   const p = S.p, at = S.checkpoint >= 0 ? L.checkpoints[S.checkpoint] : L.start;
-  if (p.hp <= 0) { p.hp = MAX_HP; S.faints++; S.killed.fill(0); }
+  if (p.hp <= 0) { p.hp = MAX_HP; S.faints++; S.killed.fill(0); if (L.boss && S.bossHp > 0) S.bossHp = L.boss.hp; }
+  S.bossOn = false; S.bossT = S.bossN = 0;
   Object.assign(p, { x: at.x, y: at.y, vx: 0, vy: 0, dead: 0, inv: 1.2, grounded: true, canDash: true, wall: 0, lock: 0, mover: -1, coyote: 0, jbuf: 0 });
   if (L.soda && S.sodaOn) S.sodaY = Math.max(S.sodaY, Math.min(L.soda.startY, at.y + T * 7));
+  if (L.chase && S.chaseOn) { S.chaseX = Math.min(S.chaseX, at.x - T * 11); if (at.x < L.chase.trigger) { S.chaseOn = false; S.chaseX = L.chase.start; } }
   ev.push({ k: 'respawn', x: p.x, y: p.y });
 }
 
