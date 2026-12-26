@@ -33,7 +33,7 @@ export function molar() {
   b.mints(9, 39, 3); b.coin(5, 33); b.ledge(4, 34, 3);
   // Way back up.
   b.clear(2, 40, 2, 3); b.ledge(32, 28, 3);
-  b.brush(9, 40, 2, 1500); b.ledge(16, 32, 4); b.ledge(22, 33, 4); b.ledge(28, 31, 3);
+  b.brush(9, 40, 2, 1500); b.ledge(16, 32, 4); b.ledge(22, 34, 4); b.ledge(28, 31, 4);
 
   // --- East cavity: a chimney and sour pops.
   b.clear(113, 17, 5, 6); b.clear(106, 23, 14, 7);
