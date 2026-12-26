@@ -25,7 +25,7 @@ export function bounce() {
   b.checkpoint(82, 36); b.core(110, 36); b.sour(107, 36, -1, 2.6); b.gunk(77, 36, 80); b.coin(98, 29.4); b.heart(112, 35);
   // Deep: hop from brush to brush over the soda
   b.clear(36, 36, 4, 6); b.clear(36, 38, 11, 4); b.clear(46, 38, 28, 12); b.brush(37, 42, 2, 1300); b.checkpoint(43, 42);
-  b.acid(50, 49, 16, 4); b.fill(54, 48, 3, 5); b.fill(60, 48, 3, 5); b.brush(54.5, 48, 2, 950); b.brush(60.5, 48, 2, 950); b.bug(57.5, 43.6, 57.5, 1.4); b.mints(52, 45, 7, 2, 0);
+  b.acid(50, 50, 16, 3); b.fill(54, 48, 3, 5); b.fill(60, 48, 3, 5); b.brush(54.5, 48, 2, 950); b.brush(60.5, 48, 2, 950); b.bug(57.5, 43.6, 57.5, 1.4); b.mints(52, 45, 7, 2, 0);
   b.brush(47, 50, 2, 1450); b.core(69, 50); b.brush(72, 50, 2, 1950); b.clear(71, 28, 6, 11); b.fill(75, 32, 2, 7); b.mints(73, 46, 6, 0, -2.6); b.coin(57, 40.4); b.bubble(51, 43.6);
   return b.build({ id: 'bounce', name: 'Popcorn Pits', tooth: 'Lower second molar', theme: 'molar', blurb: 'Big brushes, big bounces. Fill all three cavities.', par: 150, spot: 10, mood: 'candy' });
 }
@@ -37,16 +37,16 @@ export function works() {
   b.gunk(34, 17, 38); b.bug(22, 10, 28); b.mints(45, 14, 5); b.mints(75, 14, 5); b.crust(87, 17, 92); b.mints(4, 16, 6);
   b.gunk(107, 17, 114); b.mints(106, 15.6, 6);
   // West works: two cotton rolls over a long pool
-  b.clear(10, 17, 4, 9); b.clear(4, 26, 36, 9); rungs(b, 10, 33, 18); b.fill(4, 33, 9, 2); b.acid(13, 34, 20, 3); b.fill(13, 37, 20, 1);
+  b.clear(10, 17, 4, 9); b.clear(4, 26, 36, 9); rungs(b, 10, 33, 18); b.fill(4, 33, 9, 2); b.acid(13, 34, 19, 3); b.fill(32, 34, 1, 3); b.fill(13, 37, 20, 1);
   b.mover(14, 32, 19, 32, 3, 4.4); b.mover(29, 32, 24, 30, 3, 4.4); b.checkpoint(8, 33); b.sour(35, 35, -1, 2.6); b.core(38, 35); b.mints(15, 30.4, 9, 2, 0); b.coin(21.5, 27.4); b.bug(23, 28, 23, 1);
   // Down the drain from the west to a floss line under the pool
   b.tartar(33, 35, 3, 1); b.clear(33, 36, 3, 6); b.hint(31, 30, 9, 'tartar'); b.clear(8, 41, 28, 12); b.fill(32, 47, 4, 6); b.checkpoint(34, 47); rungs(b, 33, 47, 36, 1);
-  b.zip(31, 43.4, 15, 47.6); b.mints(28, 45.4, 5, -2.4, 0.62); b.acid(13, 52, 19, 1); b.core(10, 53); b.coin(29, 49.6); b.bubble(28, 48); b.bubble(24, 48.8); b.bubble(20, 49.6); b.bubble(16, 50.4); b.gunk(9, 53, 11.6);
+  b.zip(31, 43.4, 15, 47.6); b.mints(28, 45.4, 5, -2.4, 0.62); b.acid(13, 53, 19, 2); b.core(10, 53); b.coin(29, 49.6); b.bubble(28, 48); b.bubble(24, 48.8); b.bubble(20, 49.6); b.bubble(16, 50.4); b.gunk(9, 53, 11.6);
   b.brush(8, 53, 1, 1300); b.ledge(9, 46, 3); b.rope(20, 41.2, 4.6, 0.8, 2.6); b.rope(27, 41.2, 4, 0.8, 2.6, 0.5); b.heart(9, 43);
   // East works: rolls going up and down between pools
   b.clear(100, 17, 4, 8); b.ledge(100, 22, 2); b.ledge(102, 19, 2); b.clear(76, 25, 42, 16); b.fill(98, 25, 8, 1); b.clear(98, 25, 8, 1); b.fill(97, 27, 10, 2); b.checkpoint(104, 27); b.gunk(98, 27, 101);
-  b.mover(108, 28, 108, 38, 3, 5); b.fill(112, 39, 6, 2); b.coin(116, 28); b.ledge(114, 31, 3); b.sour(116.6, 39, -1, 2.4); b.acid(94, 40, 18, 2); b.mover(103, 38, 97, 36, 3, 4); b.mints(98, 34.6, 5, 1.7, 0.3);
-  b.fill(86, 37, 7, 4); b.crust(87, 37, 91); b.acid(82, 39, 4, 2); b.core(79, 41); b.brush(76, 41, 2, 1350); b.ledge(77, 32, 4); b.ledge(82, 31, 4); b.ledge(88, 30, 4); b.ledge(93, 28.4, 3); b.ledge(93, 28, 3); b.mints(83, 29.6, 3);
+  b.mover(108, 28, 108, 38, 3, 5); b.fill(112, 39, 6, 2); b.coin(116, 28); b.ledge(114, 31, 3); b.sour(116.6, 39, -1, 2.4); b.acid(94, 41, 18, 2); b.mover(103, 38, 97, 36, 3, 4); b.mints(98, 34.6, 5, 1.7, 0.3);
+  b.fill(86, 37, 7, 4); b.crust(87, 37, 91); b.acid(82, 41, 4, 2); b.core(79, 41); b.brush(76, 41, 2, 1350); b.ledge(77, 32, 4); b.ledge(82, 31, 4); b.ledge(88, 30, 4); b.ledge(93, 28.4, 3); b.ledge(93, 28, 3); b.mints(83, 29.6, 3);
   return b.build({ id: 'works', name: 'The Soda Works', tooth: 'Lower second molar', theme: 'molar', blurb: 'Cross the fizzing pools. Do not fall in.', par: 170, spot: 19, mood: 'ember', way: { 2: [[10, 46], [33, 47], [34, 35], [8, 33], [11, 24], [12, 17]] } });
 }
 
@@ -82,7 +82,7 @@ export function chambers() {
   b.clear(105, 21, 7, 10); b.fountain(108, 37, 3, 12, 3.4, 0.65); b.fill(105, 25, 3, 4); b.clear(100, 21, 6, 4); b.core(103, 25); b.mints(109.5, 34, 4, 0, -2.4); b.bug(106, 23, 110);
   b.heart(101, 24); b.coin(86, 30.6); b.ledge(84, 32, 4);
   // Deep: a hall of fountains over soda
-  b.clear(80, 33, 5, 4); b.clear(78, 33, 4, 17); b.fountain(78, 50, 4, 17, 4, 0.7); b.clear(42, 38, 40, 12); b.checkpoint(76, 50); b.acid(54, 49, 20, 3); b.fountain(69, 49, 3, 7, 3, 0.62); b.fountain(63, 49, 3, 7, 3, 0.62, 0.35); b.fountain(57, 49, 3, 7, 3, 0.62, 0.7);
+  b.clear(80, 33, 5, 4); b.clear(78, 33, 4, 17); b.fountain(78, 50, 4, 17, 4, 0.7); b.clear(42, 38, 40, 12); b.checkpoint(76, 50); b.acid(54, 50, 20, 3); b.fountain(69, 50, 3, 8, 3, 0.62); b.fountain(63, 50, 3, 8, 3, 0.62, 0.35); b.fountain(57, 50, 3, 8, 3, 0.62, 0.7);
   b.mints(70.5, 41.6, 3, -6, 0); b.bug(60, 40, 66, 0.5); b.ledge(66, 45, 3); b.ledge(60, 45, 3); b.core(47, 50); b.gunk(49, 50, 52); b.coin(43.4, 41); b.ledge(42, 43, 3); b.ledge(44, 46.6, 3); b.ledge(45, 46, 3); b.hint(70, 42, 12, 'pulse');
   return b.build({ id: 'chambers', name: 'Fizz Chambers', tooth: 'Upper first molar', theme: 'molar', blurb: 'Time the fountains to reach every cavity.', par: 170, spot: 1, mood: 'mint' });
 }
@@ -100,8 +100,8 @@ export function lines() {
   b.mints(104, 24.6, 5, 2.4, 0.84); b.mints(111, 30.4, 6, -3, 0.8); b.zip(93, 34, 112, 40.6); b.core(116, 43); b.mints(97, 36.6, 5, 3, 1.04); b.coin(103, 33); b.bubble(103, 35.4); b.spikes(93, 42, 18);
   b.ledge(117, 40, 3); b.ledge(114, 37, 3); b.ledge(117, 34, 3); b.ledge(111, 33, 3); b.rope(106, 23.4, 5, 0.95, 2.6); b.ledge(110, 30, 2); b.heart(88, 30); b.ledge(86, 34, 3); b.ledge(89, 31, 3); b.ledge(86, 28, 3); b.ledge(90, 26, 3);
   // Deep: a pool under a string of loops
-  b.clear(84, 43, 3, 8); b.tartar(84, 37, 3, 6); b.hint(83, 32, 8, 'tartar'); b.clear(44, 45, 43, 9); b.checkpoint(82, 54); rungs(b, 84, 54, 37, 1); b.acid(54, 53, 22, 4);
-  b.rope(72, 45, 4.4, 0.9, 2.5); b.rope(65, 45, 4.4, 0.9, 2.5, 0.5); b.rope(58, 45, 4.4, 0.9, 2.5); b.mints(70.4, 51, 3); b.mints(63.4, 51, 3); b.mints(56.4, 51, 3); b.core(48, 54); b.gunk(49, 54, 52.4); b.coin(61.6, 47); b.sour(46, 54, 1, 2.6);
+  b.clear(84, 43, 3, 8); b.tartar(84, 37, 3, 6); b.hint(83, 32, 8, 'tartar'); b.clear(44, 45, 43, 9); b.checkpoint(82, 54); rungs(b, 84, 54, 37, 1); b.acid(54, 54, 22, 3);
+  b.rope(72, 45, 4.4, 0.9, 2.5); b.swing(3); b.rope(65, 45, 4.4, 0.9, 2.5, 0.5); b.swing(3); b.rope(58, 45, 4.4, 0.9, 2.5); b.swing(3); b.core(48, 54); b.gunk(49, 54, 52.4); b.coin(61.6, 47); b.sour(46, 54, 1, 2.6);
   return b.build({ id: 'lines', name: 'Floss Works', tooth: 'Upper first molar', theme: 'molar', blurb: 'Great caves strung with floss lines and loops.', par: 190, spot: 8, mood: 'peach' });
 }
 
@@ -129,7 +129,7 @@ export function king() {
   b.clear(33, 17, 4, 9); b.tartar(33, 17, 4, 1); rungs(b, 33, 26, 19); b.clear(33, 22, 30, 7); b.checkpoint(38, 29); b.fill(33, 26, 4, 3); b.mints(40, 27.6, 5);
   b.toffee(42, 29, 6); b.crust(43, 29, 50); b.clear(52, 29, 6, 3); b.spikes(52, 31, 6); b.mints(52, 26.6, 5); b.sour(61, 29, -1, 2.4); b.coin(55, 23); b.bubble(55, 26);
   // Fountain hall
-  b.clear(60, 24, 3, 16); b.clear(60, 34, 34, 8); b.ledge(60, 29, 3); b.ledge(60, 32, 2); b.ledge(61, 35, 2); b.ledge(60, 38, 2); b.checkpoint(64, 42); b.acid(68, 41, 18, 2); b.fountain(69, 41, 3, 5, 2.8, 0.6); b.fountain(75, 41, 3, 5, 2.8, 0.6, 0.35); b.fountain(81, 41, 3, 5, 2.8, 0.6, 0.7); b.mints(70.5, 36.6, 3, 6, 0); b.ledge(72, 38, 3); b.ledge(78, 38, 3); b.gunk(87, 42, 91); b.coin(76.5, 35); b.heart(92, 41);
+  b.clear(60, 24, 3, 16); b.clear(60, 34, 34, 8); b.ledge(60, 29, 3); b.ledge(60, 32, 2); b.ledge(61, 35, 2); b.ledge(60, 38, 2); b.checkpoint(64, 42); b.acid(68, 42, 18, 2); b.fountain(69, 42, 3, 6, 2.8, 0.6); b.fountain(75, 42, 3, 6, 2.8, 0.6, 0.35); b.fountain(81, 42, 3, 6, 2.8, 0.6, 0.7); b.mints(70.5, 36.6, 3, 6, 0); b.ledge(72, 38, 3); b.ledge(78, 38, 3); b.gunk(87, 42, 91); b.coin(76.5, 35); b.heart(92, 41);
   // Frost slope down to the court
   b.clear(93, 34, 16, 18); const s = b.path(92, 42); s.flat(2).down(4).flat(4); b.ice(92, 42, 4); b.ice(96, 44, 4); b.ice(100, 46, 6); b.mints(95, 41.6, 7, 1, 0.5); b.rope(110.5, 38.6, 5.4, 0.9, 2.6); b.clear(106, 38, 12, 20); b.acid(106, 55, 11, 3); b.bug(108, 43, 112, 0.6); b.ledge(106, 52, 1); b.bubble(112, 49);
   // The court

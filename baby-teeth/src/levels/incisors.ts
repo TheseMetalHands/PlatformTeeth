@@ -19,7 +19,7 @@ export function floss() {
   line(b, 77, 7.7, 20, 2, 6); b.ledge(84, 14, 3); b.sour(85.5, 14, -1, 2.4); b.bubble(91, 11.8); b.coin(88, 13);
   g.gap(20).step(1).flat(3).up(2).flat(4);        // x 98..109, y 10
   b.checkpoint(106, 10); b.bug(103, 6.4, 107);
-  b.rope(114, 2.4, 6, 0.85, 2.8); b.mints(112.5, 9.6, 4);
+  b.rope(114, 2.4, 6, 0.85, 2.8); b.swing();
   g.gap(10).flat(5);                              // x 119..124, y 10
   line(b, 123, 6.7, 14, -2.2); line(b, 139.5, 5.6, 15, 3.4); b.bug(138, 1.6, 138, 0.6); b.heart(138.2, 8.5); b.ledge(136, 11, 3); b.brush(139.6, 11, 2, 900);
   g.gap(32).step(1).flat(9);                      // x 156..165, y 11
@@ -47,7 +47,7 @@ export function toffee() {
   b.hint(75, 2.5, 8, 'toffeewall'); b.checkpoint(74.6, 9); b.mints(82, 4, 4);
   g.gap(3).step(5).flat(2).toffee(7).flat(2);     // x 90..101, y 10
   b.sour(100, 10, -1, 2.4); b.gunk(93, 10, 97);
-  b.rope(106, 1.8, 6, 0.85, 2.8); b.mints(104.5, 9, 4);
+  b.rope(106, 1.8, 6, 0.85, 2.8); b.swing();
   g.gap(10).flat(4).down(1).toffee(6).up(1).flat(2);   // x 111..127, y 10
   b.bug(117, 6.8, 122); b.heart(120, 9.4); b.coin(124, 5.6); b.checkpoint(113, 10);
   b.mover(128, 10, 134, 7, 3, 4.2); b.mints(129, 7.6, 5, 1.6, -0.5);
@@ -78,7 +78,7 @@ export function gobstopper() {
   g.down(3).flat(5); b.checkpoint(124, 8); b.mints(117, 5, 5, 1.2, 0.5);        // x 127, y 8
   g.gap(4).step(1).flat(4).gap(4).step(1).flat(4).gap(5).step(-1).flat(4);     // x 152, y 9
   b.arc(126.6, 7, 4.8, 1.6); b.arc(134.6, 8, 4.8, 1.6); b.arc(142.6, 8.6, 5.8, 1.7); b.bug(145.5, 7, 145.5, 0.7); b.coin(137.6, 5.2);
-  b.rope(157.5, 1.2, 6, 0.85, 2.6); b.mints(156, 8.2, 4);
+  b.rope(157.5, 1.2, 6, 0.85, 2.6); b.swing();
   g.gap(10).flat(4).up(1).flat(4); b.checkpoint(164.5, 9); b.gunk(168, 8, 171.5);   // x 162..172, y 8
   g.gap(7).step(1).flat(5).up(2).flat(3); b.mints(172.6, 6.8, 6);  // x 191, y 7
   g.gap(3).step(2).flat(8);                       // x 194..202, y 9
@@ -108,7 +108,7 @@ export function frost() {
   b.checkpoint(141, 14); b.gunk(142, 14, 144.6);
   x = g.x; g.step(-2).flat(7).gap(3).flat(6).gap(4).step(-1).flat(6); for (const i of [x, x + 10]) b.ice(i, 12, 7); b.ice(x + 20, 11, 6);  // x 171, y 11
   b.bug(150, 9.8, 155); b.bug(160, 9, 165); b.mints(147, 10.6, 4); b.mints(157, 10.6, 3); b.mints(167, 9.6, 3); b.heart(163, 7.4);
-  b.rope(176.5, 3, 6, 0.85, 2.8); b.mints(175, 10, 4);
+  b.rope(176.5, 3, 6, 0.85, 2.8); b.swing();
   g.gap(11).flat(4); b.checkpoint(184, 11); x = g.x; g.down(5).flat(3); b.ice(x, 11, 4); b.ice(x + 4, 13, 4); b.ice(x + 8, 15, 5); b.mints(187, 11, 9, 1, 0.5); // x 199, y 16
   g.gap(8).step(-1).flat(17); b.arc(198, 14.4, 10, 2.6, 7); b.coin(203, 18.6); b.ledge(202, 20, 3); b.bubble(205.6, 18.4); b.life(58, 9.8); b.goalAt(217, 15);
   return b.build({ id: 'frost', name: 'Ice Lolly Slide', tooth: 'Upper lateral incisor', theme: 'incisor', blurb: 'Slippery frost, steep slopes and enormous jumps.', par: 65, spot: 3, mood: 'frost' });
@@ -149,7 +149,7 @@ export function wobbly() {
   g.gap(19).flat(5); b.crust(54.4, 11, 57);                   // x 53..58
   b.mover(59, 11, 66, 11, 3, 4.4); b.mover(76, 8, 69, 8, 3, 4.4); b.sour(81, 8, -1, 2.3); b.mints(60, 9.6, 5, 1.8, -0.2); b.mints(70, 6.6, 5);
   g.gap(21).step(-3).flat(7); b.checkpoint(83, 8);               // x 79..86, y 8
-  b.rope(91, 0.6, 6, 0.9, 2.7); b.rope(100, 1.2, 6, 0.9, 2.7, 0.5); b.mints(90, 7.6, 3); b.mints(99, 8.2, 3); b.coin(95.5, 4.6);
+  b.rope(91, 0.6, 6, 0.9, 2.7); b.swing(3); b.rope(100, 1.2, 6, 0.9, 2.7, 0.5); b.swing(3); b.coin(95.5, 4.6);
   g.gap(19).step(2).flat(6); b.gunk(106, 10, 110);          // x 105..111, y 10
   b.bubble(113.5, 10); b.bubble(117.5, 9); b.bubble(121.5, 8); b.mints(113.5, 7.6, 3, 4, -1); b.bug(119.5, 5.4, 119.5, 1);
   g.gap(14).step(-2).flat(5); b.checkpoint(127, 8); b.heart(129, 7);           // x 125..130, y 8
@@ -172,7 +172,7 @@ export function night() {
   g.gap(15).step(2).flat(4).toffee(5).flat(2); b.gunk(69, 12, 74); b.gunk(70, 12, 74.6, 3.1);          // x 65..76, y 12
   g.step(-4).flat(2).step(-3).flat(5); b.brush(74, 12, 2, 1250); b.mints(75, 9, 4, 0, -1.6); b.bug(78, 2.6, 82);   // x 83, y 5
   g.gap(3).step(5).flat(6); b.checkpoint(88, 10);                          // x 86..92, y 10
-  b.rope(97, 2, 6, 0.85, 2.8); b.bug(102.5, 6.6, 102.5, 1); b.mints(95.5, 9, 4); b.coin(102.5, 3.6);
+  b.rope(97, 2, 6, 0.85, 2.8); b.swing(); b.bug(102.5, 6.6, 102.5, 1); b.coin(102.5, 3.6);
   g.gap(11).flat(4).up(1).flat(4); b.sour(110, 9, -1, 2.2);                       // x 103..113, y 9
   b.crumble(114, 9, 2); b.crumble(117.5, 8, 2); b.crumble(121, 9, 2); b.bug(116, 5, 121); b.mints(114.6, 7.8, 5, 1.8, 0);
   g.gap(11).flat(5); b.checkpoint(126, 9);               // x 124..129, y 9

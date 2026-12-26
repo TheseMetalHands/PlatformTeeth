@@ -89,7 +89,7 @@ export class SodaPool {
   update(y: number, t: number) {
     this.root.position.y = y; this.u.value = t;
     const n = this.foam.count; for (let i = 0; i < n; i++) { const x = this.x0 + (i + 0.5) / n * this.w, r = 0.07 + h1(i) * 0.13 + Math.sin(t * 3 + i) * 0.015, z = -1.9 + h1(i * 3) * 2.9; this.m.makeScale(r, r * 0.8, r).setPosition(x, Math.sin(x * 1.5 + t * 2.6) * 0.09 + 0.03, z); this.foam.setMatrixAt(i, this.m); } this.foam.instanceMatrix.needsUpdate = true;
-    const d = Math.min(this.depth, 13); for (let i = 0; i < this.fizz.count; i++) { const r = 0.025 + h1(i * 7) * 0.06, k = (t * (0.6 + h1(i * 5) * 1.2) + h1(i) * d) % d; this.m.makeScale(r, r, r).setPosition(this.x0 + ((h1(i * 11) * this.w + Math.sin(t * 2 + i) * 0.08 + this.w) % this.w), -d + k, 1.08); this.fizz.setMatrixAt(i, this.m); } this.fizz.instanceMatrix.needsUpdate = true;
+    const d = Math.min(this.depth, 13) - 0.6; for (let i = 0; i < this.fizz.count; i++) { const r = 0.025 + h1(i * 7) * 0.06, k = (t * (0.6 + h1(i * 5) * 1.2) + h1(i) * d) % d; this.m.makeScale(r, r, r).setPosition(this.x0 + ((h1(i * 11) * this.w + Math.sin(t * 2 + i) * 0.08 + this.w) % this.w), -d + k, 1.02); this.fizz.setMatrixAt(i, this.m); } this.fizz.instanceMatrix.needsUpdate = true;
   }
 }
 

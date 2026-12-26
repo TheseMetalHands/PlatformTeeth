@@ -34,18 +34,18 @@ export function geyser() {
 export function swing() {
   const b = fang(118, 112);
   b.hint(3, 107, 9, 'swing'); b.fill(9, 110, 4, 2);
-  b.rope(17, 100.5, 6, 0.9, 2.7); b.mints(15, 107, 4); b.fill(23, 104, 6, 1); b.gunk(23.6, 104, 28);
-  b.rope(17, 94, 6, 0.9, 2.7, 0.5); b.mints(15, 100, 4); b.fill(4, 98, 7, 1); b.checkpoint(6, 98); b.bug(9, 94, 14);
+  b.rope(17, 100.5, 6, 0.9, 2.7); b.swing(); b.fill(23, 104, 6, 1); b.gunk(23.6, 104, 28);
+  b.rope(17, 94, 6, 0.9, 2.7, 0.5); b.swing(); b.fill(4, 98, 7, 1); b.checkpoint(6, 98); b.bug(9, 94, 14);
   b.ledge(3, 95, 2); b.fill(13, 85, 2, 11); b.fill(9, 82, 2, 12); b.clear(9, 92, 2, 2); b.mints(12, 95, 5, 0, -2);   // sticky chimney
   b.ledge(11, 96, 2); b.fill(15, 85, 5, 1); b.coin(6, 84); b.ledge(5, 86, 3); b.ledge(3, 90, 3); b.checkpoint(18, 85);
-  b.wind(13, 66, 17, 18, 260, 4, 0.5); b.rope(24, 74, 6, 0.9, 2.8); b.mints(22, 80, 4); b.fill(26, 78, 4, 1); b.sour(28.6, 78, -1, 2.6);
-  b.rope(19, 68.5, 5.6, 0.95, 2.6, 0.3); b.mints(17, 74, 4); b.fill(8, 72, 5, 1); b.checkpoint(10, 72); b.crust(8.6, 72, 12);
+  b.wind(13, 66, 17, 18, 260, 4, 0.5); b.rope(24, 74, 6, 0.9, 2.8); b.swing(); b.fill(26, 78, 4, 1); b.sour(28.6, 78, -1, 2.6);
+  b.rope(19, 68.5, 5.6, 0.95, 2.6, 0.3); b.swing(); b.fill(8, 72, 5, 1); b.checkpoint(10, 72); b.crust(8.6, 72, 12);
   b.ledge(3, 69, 3); b.bubble(8, 67); b.bubble(12, 65); b.mints(8, 65, 2, 4, -2);
-  b.rope(18.5, 56, 6, 0.95, 2.7); b.mints(16.6, 62, 4); b.bug(23, 58, 27); b.fill(23, 59, 5, 1); b.checkpoint(25, 59); b.heart(27, 58);
-  b.rope(16, 49, 6, 1, 2.6, 0.5); b.ledge(20, 56, 3); b.mints(14, 55, 4); b.fill(5, 52, 4, 1); b.gunk(5.6, 52, 8.4); b.coin(4.6, 46); b.ledge(4, 48, 2);
+  b.rope(18.5, 56, 6, 0.95, 2.7); b.swing(); b.bug(23, 58, 27); b.fill(23, 59, 5, 1); b.checkpoint(25, 59); b.heart(27, 58);
+  b.rope(16, 49, 6, 1, 2.6, 0.5); b.ledge(20, 56, 3); b.swing(); b.fill(5, 52, 4, 1); b.gunk(5.6, 52, 8.4); b.coin(4.6, 46); b.ledge(4, 48, 2);
   b.wind(4, 32, 24, 18, -240, 4.4, 0.45); b.ledge(9, 49, 3); b.crumble(13, 46.5, 2); b.crumble(17, 44, 2); b.crumble(21, 41.5, 2); b.mints(14, 45.4, 3, 4, -2.5);
-  b.fill(23, 39, 4, 1); b.checkpoint(25, 39); b.rope(17, 30, 5.6, 1, 2.6); b.mints(15.4, 35.6, 4); b.fill(6, 33, 5, 1); b.crust(6.6, 33, 10);
-  b.brush(6, 33, 2, 1200); b.ledge(9, 27, 3); b.bug(12, 24, 18); b.rope(17, 19, 5.4, 1, 2.5); b.mints(15.6, 24.6, 4); b.fill(21, 22, 4, 1); b.checkpoint(23, 22);
+  b.fill(23, 39, 4, 1); b.checkpoint(25, 39); b.rope(17, 30, 5.6, 1, 2.6); b.swing(); b.fill(6, 33, 5, 1); b.crust(6.6, 33, 10);
+  b.brush(6, 33, 2, 1200); b.ledge(9, 27, 3); b.bug(12, 24, 18); b.rope(17, 19, 5.4, 1, 2.5); b.swing(); b.fill(21, 22, 4, 1); b.checkpoint(23, 22);
   b.coin(24.4, 15.6); b.bubble(23.4, 18); b.ledge(17, 19.5, 2); b.ledge(17, 19, 3); b.bubble(14.6, 16.6); b.ledge(16, 13, 3); b.fill(11, 10, 4, 1); b.ledge(15, 10, 3); b.goalAt(13, 10);
   const route: Stops = [[11, 110], [26, 104], [7, 98], [12, 96], [17, 85], [28, 78], [10, 72], [25, 59], [21, 56], [7, 52], [10, 49], [25, 39], [8, 33], [10, 27], [23, 22], [18, 19]];
   return b.build({ id: 'swing', name: 'Swing Spire', tooth: 'Upper canine', theme: 'canine', blurb: 'A tower of floss loops and a sideways breeze.', par: 100, spot: 2, mood: 'peach', route });
@@ -60,7 +60,7 @@ export function queen() {
   b.fill(16, 53, 7, 1); b.checkpoint(18, 53); b.crust(18, 53, 22.4); b.ledge(24, 53, 3); b.fountain(24, 53, 3, 9, 3, 0.65); b.mints(25.5, 50, 3, 0, -2.4); b.heart(27, 45);
   b.fill(17, 44, 5, 1); b.bug(9, 41, 15); b.sour(18, 44, -1, 2.4); b.bubble(14.6, 42.6); b.bubble(11, 40.6); b.mints(14.6, 40.6, 2, -3.6, -2);
   b.fill(5, 37, 4, 1); b.checkpoint(7, 37); b.coin(5.4, 31); b.bubble(9.6, 34); b.brush(5, 37, 1, 900);
-  b.rope(15, 27, 5.6, 0.95, 2.6); b.mints(13, 32.6, 4); b.fill(20, 31, 5, 1); b.gunk(20.6, 31, 24.4); b.ledge(16, 28.6, 2); b.ledge(16, 28, 3); b.ledge(20, 25, 3);
+  b.rope(15, 27, 5.6, 0.95, 2.6); b.swing(); b.fill(20, 31, 5, 1); b.gunk(20.6, 31, 24.4); b.ledge(16, 28.6, 2); b.ledge(16, 28, 3); b.ledge(20, 25, 3);
   // Her shop floor, with a way in through the sticks on the right
   b.fill(4, 22, 24, 2); b.clear(20, 22, 4, 2); b.ledge(20, 22, 4); b.checkpoint(24.6, 22); b.hint(5, 12, 22, 'queen');
   for (let y = 11; y < 22; y++) b.clear(6, y, 20, 1); b.coin(8, 15.6); b.mints(9, 20.6, 3); b.mints(13, 20.6, 3);

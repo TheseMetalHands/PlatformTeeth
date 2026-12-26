@@ -8,7 +8,7 @@ import { HeroRig } from './render/hero';
 import type { Stage } from './gfx/stage';
 import type { Icons } from './gfx/icons';
 import { Fx } from './render/fx';
-import { CREAM, GOLD, HINTS, MINT, label, panel, rich, star } from './render/ui';
+import { CREAM, FONT, GOLD, HINTS, MINT, label, panel, rich, star } from './render/ui';
 
 export const VIEW_H = 720;
 export const POLISH_GOAL = 0.7;
@@ -166,6 +166,8 @@ export class Game {
     this.coins.forEach((c, i) => pic(icons.coin, 254 + i * 37, 47, 42, c)); pic(icons.mint, 376, 47, 36); label(g, `${save.mints}`, 396, 49, 25, CREAM, 'left');
     // Polish meter
     const bw = 236, bx = w - bw - 96, f = this.polish, full = S.cleanCount === L.polishTotal; panel(g, bx - 22, 18, bw + 94, 58, 29, 0.5);
+    // Level name, centred between the two meters and shrunk to fit on narrow screens
+    const gap = bx - 22 - 468, mid = 468 + gap / 2; g.font = `600 26px ${FONT}`; const nw = g.measureText(L.name).width, size = 26 * Math.min(1, (gap - 60) / nw), pw = nw * size / 26 + 44; panel(g, mid - pw / 2, 24, pw, 46, 23, 0.5); label(g, L.name, mid, 48, size);
     g.save(); g.fillStyle = 'rgba(16,2,12,.55)'; g.beginPath(); g.roundRect(bx, 39, bw, 16, 8); g.fill(); g.clip(); g.fillStyle = 'rgba(214,168,40,.55)'; g.fillRect(bx, 39, bw, 16); const m = g.createLinearGradient(0, 39, 0, 55); m.addColorStop(0, '#ffffff'); m.addColorStop(0.55, '#c9fff6'); m.addColorStop(1, '#3fd9c8'); g.fillStyle = m; g.fillRect(bx, 39, bw * f, 16); g.restore();
     star(g, bx + bw * POLISH_GOAL, 47, 13, f >= POLISH_GOAL); label(g, `${Math.floor(f * 100)}%`, bx + bw + 38, 49, 22, full ? MINT : f >= POLISH_GOAL ? GOLD : CREAM); if (full) pic(icons.gem, bx - 2, 47, 44);
     // Arrows: the nearest unfilled cavity (then the goal) in the molar, and the last bits of grime anywhere.

@@ -121,6 +121,11 @@ export class LevelBuilder {
   rope(x: number, y: number, len: number, amp = 0.8, period = 2.8, phase = 0) {
     this.ropes.push({ x: x * T, y: y * T, len: len * T, amp, period, phase });
   }
+  /** Mints along the arc the last rope swings through, right where the hero hangs. */
+  swing(n = 4) {
+    const r = this.ropes[this.ropes.length - 1];
+    for (let i = 0; i < n; i++) { const a = r.amp * 0.6 * (i / (n - 1) * 2 - 1); this.mint((r.x + Math.sin(a) * r.len) / T, (r.y + Math.cos(a) * r.len + 5) / T); }
+  }
   /** Fizzy fountain: `h` tiles tall, rising from y. */
   fountain(x: number, y: number, w: number, h: number, period = 3, on = 1, phase = 0) { this.gusts.push({ x: x * T, y: (y - h) * T, w: w * T, h: h * T, fx: 0, fy: -560, period, on, phase }); }
   /** A yawn blowing through a region: positive to the right. */
