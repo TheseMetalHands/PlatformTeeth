@@ -106,8 +106,8 @@ const STOPS: Record<string, [number, number][]> = {
 };
 
 /** Full run: cores first (molar), then the goal. */
-export function solve(L: Level) {
-  let S = newState(L); const moves: number[] = []; const log: string[] = [];
+export function solve(L: Level, clean?: Uint8Array) {
+  let S = newState(L); if (clean) S.clean = clean; const moves: number[] = []; const log: string[] = [];
   const order = L.cores.length ? L.cores.map((_, i) => i) : [];
   for (const i of order) {
     const r = search(L, S, L.cores[i].x, L.cores[i].y, s => !!s.filled[i]);

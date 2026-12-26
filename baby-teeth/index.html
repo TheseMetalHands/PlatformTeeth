@@ -6,12 +6,14 @@
 <title>Squirt! The Baby Teeth</title>
 <style>
 /*FONTS*/
-html, body { margin: 0; height: 100%; background: #4a1f45; overflow: hidden; }
-canvas { display: block; width: 100vw; height: 100vh; }
+html, body { margin: 0; height: 100%; background: #1c0614; overflow: hidden; }
+canvas { display: block; position: absolute; }
+#ui { inset: 0; width: 100vw; height: 100vh; }
 </style>
 </head>
 <body>
-<canvas aria-label="Squirt! The Baby Teeth, a platform game"></canvas>
+<canvas id="world"></canvas>
+<canvas id="ui" aria-label="Squirt! The Baby Teeth, a platform game"></canvas>
 <script>/*GAME*/</script>
 </body>
 </html>

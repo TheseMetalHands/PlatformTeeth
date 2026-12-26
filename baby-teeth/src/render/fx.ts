@@ -1,6 +1,6 @@
 // Particles, floating text and screen shake.
-import { star } from './props';
-interface Bit { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; col: string; kind: 'drop' | 'spark' | 'ring' | 'puff' | 'text'; g: number; text?: string; /** Drawn behind the hero. */ back?: boolean; }
+import { label } from './ui';
+export interface Bit { x: number; y: number; vx: number; vy: number; life: number; max: number; r: number; col: string; kind: 'drop' | 'spark' | 'ring' | 'puff' | 'text'; g: number; text?: string; /** Drawn behind the hero. */ back?: boolean; }
 
 export class Fx {
   bits: Bit[] = []; shake = 0;
@@ -20,16 +20,9 @@ export class Fx {
     for (const b of this.bits) { b.life -= dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; }
     this.bits = this.bits.filter(b => b.life > 0);
   }
-  draw(g: CanvasRenderingContext2D, back: boolean) {
-    for (const b of this.bits) {
-      if (!!b.back !== back) continue;
-      const k = b.life / b.max; g.fillStyle = b.col;
-      if (b.kind === 'drop') { g.globalAlpha = Math.min(1, k * 2.5); g.beginPath(); g.arc(b.x, b.y, b.r * (0.4 + 0.6 * k), 0, 7); g.fill(); }
-      else if (b.kind === 'puff') { g.globalAlpha = k * 0.7; g.beginPath(); g.arc(b.x, b.y, b.r * (1.6 - k * 0.7), 0, 7); g.fill(); }
-      else if (b.kind === 'spark') { g.globalAlpha = 1; star(g, b.x, b.y, b.r * Math.sin(k * Math.PI) * 1.2, 0.22, 4, k); g.fill(); }
-      else if (b.kind === 'ring') { g.globalAlpha = k; g.strokeStyle = b.col; g.lineWidth = 11 * k + 1; g.beginPath(); g.ellipse(b.x, b.y, b.r * (1 - k * k), b.r * (1 - k * k) * 0.55, 0, 0, 7); g.stroke(); }
-      else { g.globalAlpha = Math.min(1, k * 2); g.font = `700 ${b.r}px Fredoka`; g.textAlign = 'center'; g.strokeStyle = '#4a1f45'; g.lineWidth = 7; g.lineJoin = 'round'; g.strokeText(b.text!, b.x, b.y); g.fillText(b.text!, b.x, b.y); }
-    }
+  /** Floating words go on the overlay; everything else is drawn in 3D. */
+  words(g: CanvasRenderingContext2D, at: (x: number, y: number) => { x: number; y: number }) {
+    for (const b of this.bits) if (b.kind === 'text') { const q = at(b.x, b.y); g.globalAlpha = Math.min(1, b.life / b.max * 2); label(g, b.text!, q.x, q.y, b.r, b.col); }
     g.globalAlpha = 1;
   }
 }

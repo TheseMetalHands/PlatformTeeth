@@ -7,7 +7,7 @@ export function canine() {
   // The fang narrows towards the tip.
   for (let y = 0; y < H; y++) {
     const inset = 2 + Math.floor(Math.max(0, 60 - y) / 12);
-    if (y > 9) { b.fill(0, y, inset, 1); b.fill(32 - inset, y, inset, 1); }
+    b.fill(0, y, inset, 1); b.fill(32 - inset, y, inset, 1);
   }
   b.fill(0, 126, 32, 6);
   b.startAt(6, 126);

@@ -34,12 +34,12 @@ export interface SimState {
   killed: Uint8Array; broken: Uint8Array; taken: Uint8Array; filled: Uint8Array;
   clean: Uint8Array; cleanCount: number;
   checkpoint: number; faints: number;
-  sodaOn: boolean; sodaY: number;
+  sodaOn: boolean; sodaY: number; sodaDone: boolean;
   done: boolean;
 }
 
 export type Ev =
-  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'gate' | 'splatjump'; x: number; y: number; v?: number }
+  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'gate' | 'splatjump'; x: number; y: number; v?: number }
   | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'clean' | 'break'; x: number; y: number; i: number };
 
 const NEVER = -100;
@@ -56,7 +56,7 @@ export function newState(L: Level): SimState {
     killed: new Uint8Array(L.enemies.length), broken: new Uint8Array(L.breakCount + 1),
     taken: new Uint8Array(L.pickups.length), filled: new Uint8Array(L.cores.length),
     clean: new Uint8Array(L.tiles.length), cleanCount: 0,
-    checkpoint: -1, faints: 0, sodaOn: false, sodaY: L.soda ? L.soda.startY : 1e9, done: false,
+    checkpoint: -1, faints: 0, sodaOn: false, sodaY: L.soda ? L.soda.startY : 1e9, sodaDone: false, done: false,
   };
 }
 
@@ -152,12 +152,15 @@ export function step(L: Level, S: SimState, c: Controls, ev: Ev[]) {
 
   // --- Rising soda
   if (L.soda) {
-    if (!S.sodaOn && p.y < L.soda.triggerY) { S.sodaOn = true; ev.push({ k: 'soda', x: p.x, y: p.y }); }
+    if (!S.sodaOn && !S.sodaDone && p.y < L.soda.triggerY) { S.sodaOn = true; ev.push({ k: 'soda', x: p.x, y: p.y }); }
     if (S.sodaOn && S.sodaY > L.soda.stopY) {
       const far = S.sodaY - p.y > T * 11;
       S.sodaY = Math.max(L.soda.stopY, S.sodaY - L.soda.speed * (far ? 2.2 : 1) * dt);
     }
     if (S.sodaOn && p.y > S.sodaY + 10) die(S, ev);
+    // Past the last checkpoint the soda drains, so missed grime below can still be reached.
+    if (S.sodaOn && S.checkpoint === L.checkpoints.length - 1) { S.sodaOn = false; S.sodaDone = true; ev.push({ k: 'drain', x: p.x, y: p.y }); }
+    if (S.sodaDone) S.sodaY += 700 * dt;
   }
   if (p.y > L.h * T + 60) die(S, ev);
 }
@@ -294,8 +297,8 @@ function findFloor(L: Level, S: SimState, tile: (x: number, y: number) => number
 }
 
 /** Cleans the enamel surface under the hero, plus `r` tiles either side. */
-function polish(L: Level, S: SimState, ev: Ev[], r: number) {
-  const tx = Math.floor(S.p.x / T), ty = Math.floor((S.p.y + 2) / T);
+function polish(L: Level, S: SimState, ev: Ev[], r: number, x = S.p.x, y = S.p.y) {
+  const tx = Math.floor(x / T), ty = Math.floor((y + 2) / T);
   for (let x = Math.max(0, tx - r); x <= Math.min(L.w - 1, tx + r); x++) {
     for (let y = ty - (r ? 2 : 1); y <= ty + (r ? 2 : 0); y++) {
       if (y < 0 || y >= L.h) continue;
@@ -392,6 +395,8 @@ function touch(L: Level, S: SimState, ev: Ev[], tile: (x: number, y: number) => 
       if (p.vy < 0 || p.x + HALF_W < b.x || p.x - HALF_W > b.x + b.w || p.y < b.y - 26 || p.y > b.y + 14) continue;
       p.vy = -b.power * (p.splat ? 1.15 : 1); p.y = b.y - 27; p.splat = 0; p.dashT = 0; p.canDash = true; p.cut = false; p.grounded = false; p.coyote = 0;
       ev.push({ k: 'bounce', x: p.x, y: b.y });
+      // Nobody can stand under a brush, so each bounce scrubs the enamel around it.
+      for (let x = b.x - T / 2; x <= b.x + b.w + T / 2; x += T / 2) polish(L, S, ev, 0, x, b.y);
     }
   }
 
@@ -435,7 +440,7 @@ function touch(L: Level, S: SimState, ev: Ev[], tile: (x: number, y: number) => 
     ev.push({ k: 'checkpoint', i, x: k.x, y: k.y });
   });
   if (p.dead <= 0 && gateOpen(S) && Math.abs(L.goal.x - p.x) < 44 && Math.abs(L.goal.y - 40 - my) < 60) {
-    S.done = true; p.vx = 0; p.zip = p.rope = -1;
+    S.done = true; p.vx = 0; p.zip = p.rope = -1; polish(L, S, ev, 3);   // the golden brush cleans around itself
     ev.push({ k: 'goal', x: L.goal.x, y: L.goal.y });
   }
 }

@@ -3,26 +3,25 @@ import { Level, T } from './level';
 import { Controls, DT, Ev, HEIGHT, MAX_HP, SimState, gateOpen, newState, step } from './sim';
 import { Sound } from './audio';
 import { Input } from './input';
-import { Terrain, surface } from './render/terrain';
-import { backdrop, caveWall } from './render/backdrop';
 import { HeroRig } from './render/hero';
-import { drawHazardTiles, drawProps, fairyCoin, soda, star, tube } from './render/props';
+import type { Stage } from './gfx/stage';
+import type { Icons } from './gfx/icons';
 import { Fx } from './render/fx';
-import { HINTS, INK, label, panel, rich } from './render/ui';
+import { CREAM, GOLD, HINTS, MINT, label, panel, rich, star } from './render/ui';
 
 export const VIEW_H = 720;
 export const POLISH_GOAL = 0.7;
 
 export class Game {
-  S: SimState; terrain: Terrain; rig = new HeroRig(); fx = new Fx();
+  S: SimState; rig = new HeroRig(); fx = new Fx();
   private acc = 0; private freeze = 0; private px = 0; private py = 0;
   private cam = { x: 0, y: 0, look: 0 }; private t = 0;
-  private cleaned: { i: number; at: number }[] = []; private brushHit: number[] = [];
+  private frameDt = 0; private grimeAt: { x: number; y: number } | null = null; private grimeWait = 0; private brushHit: number[] = [];
   private hintKey = ''; private hintA = 0; mints = 0; mintTotal: number; coinIds: number[];
   finished = 0; private lastClean = 0; private banner = 2.6;
 
-  constructor(public L: Level, private sound: Sound, private input: Input, private w: number) {
-    this.S = newState(L); this.terrain = new Terrain(L);
+  constructor(public L: Level, private sound: Sound, private input: Input, private w: number, private stage: Stage, private icons: Icons) {
+    this.S = newState(L); 
     this.mintTotal = L.pickups.filter(p => p.kind === 'mint').length;
     this.coinIds = L.pickups.map((p, i) => (p.kind === 'coin' ? i : -1)).filter(i => i >= 0);
     this.rig.reset(this.S.p); this.px = this.S.p.x; this.py = this.S.p.y; this.snapCam();
@@ -40,7 +39,7 @@ export class Game {
     for (const e of ev) this.react(e);
   }
   update(dt: number, c: Controls) {
-    this.t += dt; this.banner -= dt;
+    this.t += dt; this.banner -= dt; this.frameDt = dt;
     if (this.freeze > 0) { this.freeze -= dt; if (c.jumpP || c.dashP || c.downP) this.tick(c); }
     else {
       this.acc = Math.min(this.acc + dt, 0.06);
@@ -56,7 +55,7 @@ export class Game {
     if (p.wall && p.vy > 20 && Math.random() < 0.4) this.fx.puff(p.x + p.wall * 15, p.y - 8, 1);
     if (this.S.done) this.finished += dt;
     this.moveCam(dt);
-    this.cleaned = this.cleaned.filter(q => this.t - q.at < 0.5);
+    if ((this.grimeWait -= dt) <= 0) { this.grimeWait = 0.25; this.findGrime(); }
     const h = this.L.hints.find(h => p.x > h.x && p.x < h.x + h.w && p.y > h.y - T && p.y < h.y + T * 9);
     if (h) this.hintKey = h.text;
     this.hintA += ((h ? 1 : 0) - this.hintA) * Math.min(1, dt * 9);
@@ -78,10 +77,11 @@ export class Game {
       case 'die': fx.burst(e.x, e.y, 26, ['#fff', '#fff', '#ff6f73', '#2fd0c5'], 380, 260, 9); fx.shake = 10; sound.fx('die'); input.rumble(0.8, 260); break;
       case 'respawn': rig.reset(this.S.p); this.px = e.x; this.py = e.y; fx.ring(e.x, e.y - 18, 70, '#b8fff6'); fx.sparkle(e.x, e.y - 20, 8, 60); sound.fx('respawn'); break;
       case 'clean':
-        this.cleaned.push({ i: e.i, at: this.t });
+        this.stage.grime.clean(e.i);
         if (Math.random() < 0.55) fx.sparkle(e.x, e.y, 1, 40);
         if (this.t - this.lastClean > 0.07) { this.lastClean = this.t; sound.fx('clean'); }
         if (this.polish >= POLISH_GOAL && this.polish - 1 / this.L.polishTotal < POLISH_GOAL) { fx.text(e.x, e.y - 70, 'Sparkling!', '#b8fff6'); sound.fx('heart'); }
+        if (this.S.cleanCount === this.L.polishTotal) { fx.text(e.x, e.y - 80, 'Perfect shine! 100%', '#8ff5e6'); fx.sparkle(e.x, e.y - 30, 36, 260, '#b8fff6'); fx.ring(e.x, e.y - 20, 200, '#b8fff6', 0.7); sound.fx('gate'); input.rumble(0.5, 400); }
         break;
       case 'pickup': {
         const k = this.L.pickups[e.i].kind;
@@ -95,6 +95,7 @@ export class Game {
       case 'break': fx.burst(e.x, e.y + 16, 30, ['#b98352', '#6d4030', '#d9a873'], 380, 160, 10); fx.shake = 13; sound.fx('break'); break;
       case 'checkpoint': fx.sparkle(e.x, e.y - 50, 10, 70); fx.text(e.x, e.y - 105, 'Rinse!', '#b8fff6'); sound.fx('checkpoint'); break;
       case 'fill': { const n = this.S.filled.filter(Boolean).length; fx.burst(e.x, e.y - 10, 30, ['#fff', '#2fd0c5', '#ff6f73'], 420, 260, 10); fx.sparkle(e.x, e.y - 20, 18, 150); fx.text(e.x, e.y - 90, `Cavity filled! ${n}/3`); fx.shake = 12; sound.fx('fill'); input.rumble(0.8, 300); break; }
+      case 'drain': fx.text(e.x, e.y - 90, 'The soda is draining away', '#ffd9a0'); sound.fx('soda'); break;
       case 'gate': fx.text(this.S.p.x, this.S.p.y - 140, 'The golden brush is free!', '#ffe88a'); sound.fx('gate'); break;
       case 'soda': fx.shake = 16; sound.fx('soda'); input.rumble(0.6, 700); break;
       case 'goal': fx.sparkle(e.x, e.y - 50, 40, 220, '#ffe88a'); fx.ring(e.x, e.y - 40, 190, '#fff', 0.6); fx.burst(e.x, e.y - 50, 40, ['#ff6f73', '#2fd0c5', '#ffcf3a', '#fff'], 480, 260, 8, 700); sound.fx('goal'); input.rumble(0.5, 400); break;
@@ -114,92 +115,48 @@ export class Game {
     this.cam.y += (q.y - this.cam.y) * Math.min(1, dt * (p.grounded || p.vy > 500 ? 8 : 4.5));
   }
 
-  draw(g: CanvasRenderingContext2D, scale: number) {
-    const { L, S, w } = this, p = S.p, k = this.acc / DT, t = this.t, snap = (v: number) => Math.round(v * scale) / scale;
-    const sh = this.fx.shake;
-    const cx = snap(this.cam.x + (sh ? Math.sin(t * 91) * sh * 0.6 : 0)), cy = snap(this.cam.y + (sh ? Math.cos(t * 77) * sh * 0.6 : 0));
-    const x = this.px + (p.x - this.px) * k, y = this.py + (p.y - this.py) * k, view = { x: cx, y: cy, w, h: VIEW_H };
-    backdrop(g, L, cx, cy, w, VIEW_H, t);
-    g.save(); g.translate(-cx, -cy);
-    if (L.theme === 'molar') caveWall(g, L, cx, cy, w, VIEW_H);
-    drawHazardTiles(g, L, S, t, view);
-    this.terrain.draw(g, cx, cy, w, VIEW_H, scale);
-    this.drawGrime(g, view);
-    drawProps(g, L, S, t, view, { brushHit: this.brushHit });
-    if (!p.dead) { g.fillStyle = 'rgba(70,20,60,.16)'; if (p.grounded) { g.beginPath(); g.ellipse(x, y + 1, 19, 4, 0, 0, 7); g.fill(); } }
-    this.fx.draw(g, true); this.rig.draw(g, p, x, y, t); this.fx.draw(g, false);
-    if (L.soda && S.sodaOn && S.sodaY < cy + VIEW_H + 20) soda(g, cx, w, S.sodaY, cy + VIEW_H - S.sodaY + 30, t);
-    g.restore();
-    if (L.theme === 'molar') {
-      const dark = Math.max(0, Math.min(1, (y - 19 * T) / (6 * T)));
-      if (dark > 0) {
-        const r = g.createRadialGradient(x - cx, y - cy - 20, 130, x - cx, y - cy - 20, 640);
-        r.addColorStop(0, 'rgba(38,10,48,0)'); r.addColorStop(1, `rgba(38,10,48,${0.6 * dark})`); g.fillStyle = r; g.fillRect(0, 0, w, VIEW_H);
-      }
-    }
-    if (p.dead > 0) { const a = 1 - Math.abs(p.dead - 0.1) / 0.35; if (a > 0) { g.fillStyle = `rgba(74,31,69,${Math.min(1, a)})`; g.fillRect(0, 0, w, VIEW_H); } }
-    this.hud(g, x - cx, y - cy);
+  /** Once a tooth is nearly done, remembers the closest grimy spot so the arrow can point at it. */
+  private findGrime() {
+    const { L, S } = this; this.grimeAt = null;
+    if (this.polish < 0.85) return;
+    let best = 1e9;
+    for (let i = 0; i < L.polishable.length; i++) if (L.polishable[i] && !S.clean[i]) { const x = (i % L.w + 0.5) * T, y = Math.floor(i / L.w) * T, d = Math.hypot(x - S.p.x, y - S.p.y); if (d < best) { best = d; this.grimeAt = { x, y }; } }
   }
 
-  /** Yellow film on every surface that hasn't been polished, and a bright glaze where it has. */
-  private drawGrime(g: CanvasRenderingContext2D, v: { x: number; y: number; w: number; h: number }) {
-    const { L, S } = this, x0 = Math.max(0, Math.floor(v.x / T)), x1 = Math.min(L.w - 1, Math.floor((v.x + v.w) / T)), y0 = Math.max(0, Math.floor(v.y / T) - 1), y1 = Math.min(L.h - 1, Math.floor((v.y + v.h) / T) + 1);
-    const film = new Path2D(), top = new Path2D(), glaze = new Path2D(), glint = new Path2D(), edge = new Path2D();
-    const drip = (x: number) => 13 + Math.sin(x * 0.13) * 4 + Math.sin(x * 0.31 + 1) * 3.5 + Math.max(0, Math.sin(x * 0.057)) * 8;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const i = y * L.w + x;
-      if (!L.polishable[i]) continue;
-      const [sx, a, b] = surface(L, i);
-      if (S.clean[i]) {
-        glaze.moveTo(sx, a + 4.5); glaze.lineTo(sx + T, b + 4.5);
-        if ((x * 7 + y) % 3 === 0) { glint.moveTo(sx + 12, a + (b - a) * 0.25 + 13); glint.lineTo(sx + 25, a + (b - a) * 0.52 + 13); }
-        continue;
-      }
-      film.moveTo(sx - 0.5, a - 3); film.lineTo(sx + T + 0.5, b - 3);
-      for (let q = T; q >= 0; q -= 8) film.lineTo(sx + q + (q === T ? 0.5 : q === 0 ? -0.5 : 0), a + (b - a) * q / T + drip(sx + q));
-      film.closePath(); edge.moveTo(sx, a + drip(sx)); for (let q = 8; q <= T; q += 8) edge.lineTo(sx + q, a + (b - a) * q / T + drip(sx + q));
-      top.moveTo(sx, a); top.lineTo(sx + T, b);
-    }
-    g.lineCap = 'butt';
-    g.fillStyle = '#c4a93a'; g.fill(film); g.strokeStyle = '#8d7426'; g.lineWidth = 3; g.stroke(edge);
-    g.strokeStyle = '#e3cd62'; g.lineWidth = 7; g.stroke(top);
-    g.strokeStyle = '#ffffff'; g.lineWidth = 9; g.stroke(glaze); g.strokeStyle = '#8ff0e4'; g.lineWidth = 3; g.save(); g.translate(0, 5.5); g.stroke(glaze); g.restore();
-    g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 4; g.stroke(glint);
-    for (const q of this.cleaned) {
-      const [sx, a, b] = surface(L, q.i), f = 1 - (this.t - q.at) / 0.5;
-      g.strokeStyle = `rgba(190,255,246,${f})`; g.lineWidth = 6 + 26 * f; g.beginPath(); g.moveTo(sx, a); g.lineTo(sx + T, b); g.stroke();
-    }
+  draw(g: CanvasRenderingContext2D, moving = true) {
+    const { S, w } = this, p = S.p, k = this.acc / DT, t = this.t, sh = this.fx.shake * 0.55;
+    const x = this.px + (p.x - this.px) * k, y = this.py + (p.y - this.py) * k;
+    this.stage.draw(S, this.rig, this.fx, { x: this.cam.x + Math.sin(t * 91) * sh, y: this.cam.y + Math.cos(t * 77) * sh, w, h: VIEW_H, heroX: x, heroY: y, t, dt: moving ? this.frameDt : 0, shake: sh, brushHit: this.brushHit });
+    const at = (px: number, py: number) => { const q = this.stage.project(px, py); return { x: q.x * w, y: q.y * VIEW_H }; };
+    if (p.dead > 0) { const a = 1 - Math.abs(p.dead - 0.1) / 0.35; if (a > 0) { g.fillStyle = `rgba(38,8,30,${Math.min(1, a)})`; g.fillRect(0, 0, w, VIEW_H); } }
+    this.fx.words(g, at); const h = at(x, y); this.hud(g, h.x, h.y, at);
   }
 
-  private hud(g: CanvasRenderingContext2D, hx: number, hy: number) {
-    const { S, L, w } = this;
-    for (let i = 0; i < MAX_HP; i++) tube(g, 42 + i * 38, 44, 1.2, i < S.p.hp);
-    this.coins.forEach((c, i) => fairyCoin(g, 178 + i * 40, 44, 15, 0, c));
-    label(g, `${this.mints}`, 318, 45, 26, '#d8fff2', 'left'); g.fillStyle = '#31cfa9'; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.arc(300, 44, 10, 0, 7); g.stroke(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(300, 44, 4.5, 0, 7); g.fill();
+  private hud(g: CanvasRenderingContext2D, hx: number, hy: number, at: (x: number, y: number) => { x: number; y: number }) {
+    const { S, L, w, icons } = this, pic = (c: HTMLCanvasElement, x: number, y: number, s: number, on = true) => { g.save(); if (!on) { g.globalAlpha *= 0.3; } g.drawImage(c, x - s / 2, y - s / 2, s, s); g.restore(); };
+    panel(g, 22, 18, 344, 58, 29, 0.5);
+    for (let i = 0; i < MAX_HP; i++) pic(icons.tube, 52 + i * 33, 47, 50, i < S.p.hp);
+    this.coins.forEach((c, i) => pic(icons.coin, 172 + i * 37, 47, 42, c)); pic(icons.mint, 293, 47, 36); label(g, `${this.mints}`, 313, 49, 25, CREAM, 'left');
     // Polish meter
-    const bw = 230, bx = w - bw - 34, f = this.polish;
-    g.fillStyle = INK; g.beginPath(); g.roundRect(bx - 5, 29, bw + 10, 32, 16); g.fill();
-    g.fillStyle = '#c4a93a'; g.beginPath(); g.roundRect(bx, 34, bw, 22, 11); g.fill();
-    g.save(); g.clip(); g.fillStyle = '#fff'; g.fillRect(bx, 34, bw * f, 22); g.fillStyle = '#8ff0e4'; g.fillRect(bx, 48, bw * f, 8); g.restore();
-    const sx = bx + bw * POLISH_GOAL; star(g, sx, 45, 17); g.strokeStyle = INK; g.lineWidth = 5; g.lineJoin = 'round'; g.stroke(); g.fillStyle = f >= POLISH_GOAL ? '#ffcf3a' : '#e9dfe6'; g.fill();
-    label(g, `${Math.floor(f * 100)}% polished`, bx + bw / 2, 78, 17);
-    // Point the way to the nearest unfilled cavity, or the goal once they're done.
+    const bw = 236, bx = w - bw - 96, f = this.polish, full = S.cleanCount === L.polishTotal; panel(g, bx - 22, 18, bw + 94, 58, 29, 0.5);
+    g.save(); g.fillStyle = 'rgba(16,2,12,.55)'; g.beginPath(); g.roundRect(bx, 39, bw, 16, 8); g.fill(); g.clip(); g.fillStyle = 'rgba(214,168,40,.55)'; g.fillRect(bx, 39, bw, 16); const m = g.createLinearGradient(0, 39, 0, 55); m.addColorStop(0, '#ffffff'); m.addColorStop(0.55, '#c9fff6'); m.addColorStop(1, '#3fd9c8'); g.fillStyle = m; g.fillRect(bx, 39, bw * f, 16); g.restore();
+    star(g, bx + bw * POLISH_GOAL, 47, 13, f >= POLISH_GOAL); label(g, `${Math.floor(f * 100)}%`, bx + bw + 38, 49, 22, full ? MINT : f >= POLISH_GOAL ? GOLD : CREAM); if (full) pic(icons.gem, bx - 2, 47, 44);
+    // Arrows: the nearest unfilled cavity (then the goal) in the molar, and the last bits of grime anywhere.
+    const arrow = (q: { x: number; y: number }, col: string, reach: number) => {
+      const s = at(q.x, q.y), dx = s.x - hx, dy = s.y - (hy - HEIGHT / 2), d = Math.hypot(dx, dy); if (d < reach + 70) return;
+      g.save(); g.translate(Math.max(60, Math.min(w - 60, hx + dx / d * reach)), Math.max(110, Math.min(VIEW_H - 60, hy - HEIGHT / 2 + dy / d * reach))); g.rotate(Math.atan2(dy, dx)); g.globalAlpha = 0.75 + Math.sin(this.t * 5) * 0.2; g.shadowColor = col; g.shadowBlur = 16; g.beginPath(); g.moveTo(15, 0); g.lineTo(-9, -11); g.quadraticCurveTo(-3, 0, -9, 11); g.closePath(); g.fillStyle = col; g.fill(); g.restore();
+    };
     if (L.cores.length && !S.done) {
       const left = L.cores.filter((_, i) => !S.filled[i]).map(c => ({ x: c.x, y: c.y }));
-      const q = left.length ? left.reduce((a, b) => (Math.hypot(a.x - S.p.x, a.y - S.p.y) < Math.hypot(b.x - S.p.x, b.y - S.p.y) ? a : b)) : L.goal;
-      const dx = q.x - S.p.x, dy = q.y - S.p.y, d = Math.hypot(dx, dy);
-      if (d > 330) {
-        g.save(); g.translate(Math.max(60, Math.min(w - 60, hx + dx / d * 105)), Math.max(110, Math.min(VIEW_H - 60, hy - HEIGHT / 2 + dy / d * 105))); g.rotate(Math.atan2(dy, dx)); g.globalAlpha = 0.6 + Math.sin(this.t * 5) * 0.2;
-        g.beginPath(); g.moveTo(17, 0); g.lineTo(-10, -13); g.lineTo(-4, 0); g.lineTo(-10, 13); g.closePath(); g.strokeStyle = INK; g.lineWidth = 6; g.stroke(); g.fillStyle = gateOpen(S) ? '#ffcf3a' : '#d9a8ff'; g.fill(); g.restore();
-      }
+      const q = left.length ? left.reduce((a, b) => (Math.hypot(a.x - S.p.x, a.y - S.p.y) < Math.hypot(b.x - S.p.x, b.y - S.p.y) ? a : b)) : L.goal; arrow(q, gateOpen(S) ? GOLD : '#d08bff', 112);
     }
+    if (this.grimeAt && !S.done) arrow(this.grimeAt, '#f0d050', 84);
     if (this.hintA > 0.02 && this.hintKey) {
-      const s = HINTS[this.hintKey], tw = rich(g, s, 0, 0, 23, this.input.device, INK, null, false);
-      g.save(); g.globalAlpha = this.hintA; g.translate(w / 2, VIEW_H - 62 + (1 - this.hintA) * 40); panel(g, -tw / 2 - 28, -28, tw + 56, 56, 28); rich(g, s, 0, 1, 23, this.input.device); g.restore();
+      const s = HINTS[this.hintKey], tw = rich(g, s, 0, 0, 22, this.input.device, CREAM, false);
+      g.save(); g.globalAlpha = this.hintA; g.translate(w / 2, VIEW_H - 60 + (1 - this.hintA) * 40); panel(g, -tw / 2 - 30, -27, tw + 60, 54, 27, 0.74); rich(g, s, 0, 1, 22, this.input.device); g.restore();
     }
     if (this.banner > 0) {
-      const a = Math.min(1, this.banner * 2.5, (2.6 - this.banner) * 4);
-      g.save(); g.globalAlpha = a; g.translate((1 - a) * -60, 0); label(g, L.name, w / 2, 216, 66); label(g, L.tooth, w / 2, 270, 27, '#ffe9a8'); g.restore();
+      const a = Math.min(1, this.banner * 2.5, (2.6 - this.banner) * 4); g.save(); g.globalAlpha = a; g.translate(0, (1 - a) * 14); label(g, L.name, w / 2, 206, 62, CREAM, 'center', true, 700); label(g, L.tooth, w / 2, 256, 25, GOLD, 'center', true, 500); g.restore();
     }
   }
 }
