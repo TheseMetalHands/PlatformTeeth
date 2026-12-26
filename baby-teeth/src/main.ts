@@ -152,8 +152,31 @@ function results(dt: number) {
 function teach() { save.told |= learned!.bit; store(); scene = 'unlock'; shown = 0; item = 0; sound.fx('gate'); }
 /** Shown once, after the level that teaches a new move. */
 function unlock(dt: number) {
-  shown += dt; const u = learned!, next = nextUp(), k = Math.min(1, shown * 3); if (game) game.draw(g, false); else mouthScene(dt); shade(0.5); panel(g, W / 2 - 390, 150, 780, 400, 42, 0.9); label(g, 'New move', W / 2, 206, 26, GOLD); label(g, u.name, W / 2, 268, 62 * (0.7 + 0.3 * k + Math.sin(k * Math.PI) * 0.15), MINT); rich(g, u.how, W / 2, 338, 22, input.device);
-  menu([next >= 0 ? [`Next: ${levels[next].name}`, () => go(() => open(next))] : ['Play again', () => go(() => open(pick))], ['Back to the map', () => go(toMap)]], W / 2, 396, 400);
+  shown += dt; const u = learned!, next = nextUp(), k = Math.min(1, shown * 3); if (game) game.draw(g, false); else mouthScene(dt); shade(0.5); panel(g, W / 2 - 390, 84, 780, 566, 42, 0.92); label(g, 'New move', W / 2, 130, 26, GOLD); label(g, u.name, W / 2, 186, 58 * (0.7 + 0.3 * k + Math.sin(k * Math.PI) * 0.15), MINT); demo(u.ev, W / 2, 376); rich(g, u.how, W / 2, 452, 23, input.device);
+  if (shown > 0.5) menu([next >= 0 ? [`Try it: ${levels[next].name}`, () => go(() => open(next))] : ['Play again', () => go(() => open(pick))], ['Back to the map', () => go(toMap)]], W / 2, 496, 400);
+}
+/** A looping cartoon of the move, with the buttons lighting up as they are pressed. `y` is the ground. */
+function demo(kind: string, cx: number, y: number) {
+  const LOOP = kind === 'glide' ? 3.4 : 2.4, T0 = 0.35, s = shown % LOOP, at = (n: number) => Math.max(0, s - T0 - n), sq = (g0: number, v: number, q: number) => v * q - g0 * q * q / 2;
+  let x = cx - 190, h = 0, tilt = 0; const hits: [number, number][] = [];   // press time, release time
+  const trail = (f: (q: number) => [number, number], n: number, end: number) => { for (let i = 0; i < n; i++) { const q = end * i / (n - 1), [px, ph] = f(q); g.globalAlpha = 0.5; g.fillStyle = CREAM; g.beginPath(); g.arc(px, y - 26 - ph, 2.6, 0, 7); g.fill(); g.globalAlpha = 1; } };
+  g.save(); g.fillStyle = 'rgba(255,240,235,.2)'; g.beginPath(); g.roundRect(cx - 270, y, 540, 8, 4); g.fill();
+  if (kind === 'doublejump' || kind === 'glide') {
+    const G0 = 620, first = 0.42, arc = (q: number): [number, number] => { if (q < first) return [cx - 190 + q * 210, sq(G0, 300, q)]; const h1 = sq(G0, 300, first), r = q - first, top = 0.46, base = h1 + sq(G0, 290, Math.min(r, top)); return [cx - 190 + q * 210, kind === 'glide' && r > top ? Math.max(0, base - (r - top) * 78) : Math.max(0, h1 + sq(G0, 290, r))]; };
+    let end = 0.9; while (end < 3 && arc(end)[1] > 0) end += 0.02; const scaled = (q: number): [number, number] => { const [a, b] = arc(q); return [cx - 190 + (a - cx + 190) * (kind === 'glide' ? 0.72 : 1), b * 0.68]; }; trail(scaled, 22, end); [x, h] = scaled(Math.min(end, at(0))); hits.push([0, 0.2], [first, first + 0.2]); if (kind === 'glide') hits.push([first + 0.46, end]);
+    const r = at(first); if (r > 0 && r < 0.35) { g.strokeStyle = MINT; g.lineWidth = 4 * (1 - r / 0.35); g.beginPath(); const [px, ph] = scaled(first); g.ellipse(px, y - ph, 20 + r * 110, 7 + r * 30, 0, 0, 7); g.stroke(); }
+    if (kind === 'glide' && at(first + 0.46) > 0 && h > 0) { g.fillStyle = '#e5343c'; g.beginPath(); g.moveTo(x - 12, y - h - 42); g.quadraticCurveTo(x - 52, y - h - 78 + Math.sin(t * 14) * 5, x - 62, y - h - 48); g.quadraticCurveTo(x - 36, y - h - 52, x - 10, y - h - 28); g.fill(); }
+  } else if (kind === 'shoot') {
+    const f = at(0), bx = cx - 160 + f * 620, hit = bx > cx + 150, foe = cx + 165; hits.push([0, 0.2]); x = cx - 190 - (f > 0 && f < 0.15 ? 5 : 0); if (f > 0 && !hit) { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(bx, y - 26, 15, 8, 0, 0, 7); g.fill(); g.fillStyle = MINT; g.beginPath(); g.ellipse(bx - 5, y - 26, 6, 7, 0, 0, 7); g.fill(); }
+    if (!hit) { g.fillStyle = '#a9ad2c'; g.beginPath(); g.ellipse(foe, y - 18, 26, 22 + Math.sin(t * 8) * 2, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; for (const e of [-8, 8]) { g.beginPath(); g.arc(foe + e, y - 24, 7, 0, 7); g.fill(); } g.fillStyle = '#2a1020'; for (const e of [-10, 6]) { g.beginPath(); g.arc(foe + e, y - 24, 3.4, 0, 7); g.fill(); } }
+    else { const r = f - 0.5; for (let i = 0; i < 9; i++) { const a = i * 0.7; g.globalAlpha = Math.max(0, 1 - r * 2); g.fillStyle = i % 2 ? '#c9c23c' : '#fff'; g.beginPath(); g.arc(foe + Math.cos(a) * r * 130, y - 20 - Math.sin(a) * r * 110, 6, 0, 7); g.fill(); } g.globalAlpha = 1; }
+  } else {
+    const drop = 0.55, q = at(0); x = cx; h = q < drop ? sq(620, 300, q) : Math.max(0, sq(620, 300, drop) - (q - drop) * 900); hits.push([drop, drop + 0.25]); tilt = q > drop - 0.12 && h > 0 ? (q - drop) * 26 : 0; const land = drop + sq(620, 300, drop) / 900, r = at(land); if (r > 0) { g.globalAlpha = Math.max(0, 1 - r * 1.2); g.strokeStyle = MINT; g.lineWidth = 7; g.beginPath(); g.ellipse(cx, y + 2, Math.min(255, r * 700), 16, 0, 0, 7); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#eafffb'; const wd = Math.min(250, r * 700); g.beginPath(); g.roundRect(cx - wd, y, wd * 2, 8, 4); g.fill(); }
+  }
+  g.translate(x, y - h - 34); g.rotate(tilt); g.drawImage(icons.life, -46, -46, 92, 92); g.restore();
+  // The button, pressed in time with the move
+  const down = hits.findIndex(([a, b]) => s - T0 >= a && s - T0 < b), chipY = 232 + (down >= 0 ? 4 : 0), key = kind === 'shoot' ? 'shoot' : kind === 'splat' ? 'splat' : 'jump'; g.save(); if (down >= 0) { g.shadowColor = MINT; g.shadowBlur = 26; } g.globalAlpha = down >= 0 ? 1 : 0.6; rich(g, `{${key}}`, cx + 285, chipY, 30, input.device); g.restore();
+  if (hits.length > 1) hits.forEach((_, i) => { g.fillStyle = s - T0 >= hits[i][0] ? MINT : 'rgba(255,240,235,.25)'; g.beginPath(); g.arc(cx + 285 + (i - (hits.length - 1) / 2) * 18, 274, 5, 0, 7); g.fill(); });
 }
 function gameOver(dt: number) {
   shown += dt; const n = Object.keys(save.levels).length; game!.draw(g, false); shade(0.62); panel(g, W / 2 - 310, 170, 620, 340, 42, 0.9); label(g, 'Game over', W / 2, 240, 62); label(g, `Squirt ran out of lives after cleaning ${n} ${n === 1 ? 'tooth' : 'teeth'}.`, W / 2, 312, 22, SOFT, 'center', true, 500); label(g, 'The plaque is back, so it is time to start again.', W / 2, 344, 22, SOFT, 'center', true, 500);

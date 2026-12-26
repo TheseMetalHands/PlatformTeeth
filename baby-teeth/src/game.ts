@@ -1,7 +1,7 @@
 // One play-through of a level: runs the sim, turns its events into feel, and draws the world.
 import { Level, T } from './level';
 import { Controls, DT, Ev, HEIGHT, MAX_HP, SimState, gateOpen, newState, step } from './sim';
-import { MINTS_PER_LIFE, save, store } from './save';
+import { MINTS_PER_LIFE, UNLOCKS, save, store } from './save';
 import { Sound } from './audio';
 import { Input } from './input';
 import { HeroRig } from './render/hero';
@@ -21,6 +21,8 @@ export class Game {
   private hintKey = ''; private hintA = 0; mints = 0; mintTotal: number; coinIds: number[];
   /** The last life has gone. */
   over = false; private lifeFlash = 0;
+  /** The new move being practised, and how long since it was pulled off. */
+  private lesson: (typeof UNLOCKS)[number] | null = null; private lessonIn = 0; private lessonDone = -1;
   finished = 0; private lastClean = 0; private banner = 2.6;
 
   constructor(public L: Level, private sound: Sound, private input: Input, private w: number, private stage: Stage, private icons: Icons, moves = 0) {
@@ -65,6 +67,10 @@ export class Game {
     const h = this.L.hints.find(h => p.x > h.x && p.x < h.x + h.w && p.y > h.y - T && p.y < h.y + T * 9);
     if (h) this.hintKey = h.text;
     if (this.S.bossOn) this.hintA *= 0.9;
+    // One new move at a time, on screen until the player has done it
+    if (this.lessonDone >= 0) { this.lessonDone += dt; if (this.lessonDone > 1.8) { this.lessonDone = -1; this.lesson = null; this.lessonIn = 0; } }
+    else this.lesson = UNLOCKS.find(u => this.S.moves & u.bit && !(save.tried & u.bit)) ?? null;
+    const teach = this.lesson && this.banner <= 0 && !this.S.bossOn && !this.S.done; this.lessonIn += ((teach ? 1 : 0) - this.lessonIn) * Math.min(1, dt * 7);
     this.hintA += ((h && !this.S.bossOn ? 1 : 0) - this.hintA) * Math.min(1, dt * 9);
   }
 
@@ -72,6 +78,7 @@ export class Game {
 
   private react(e: Ev) {
     const { fx, sound, rig, input } = this;
+    for (const u of UNLOCKS) if (u.ev === e.k && this.S.moves & u.bit && !(save.tried & u.bit)) { save.tried |= u.bit; store(); if (this.lesson === u) { this.lessonDone = 0; sound.fx('checkpoint'); fx.sparkle(this.S.p.x, this.S.p.y - 30, 16, 90, '#b8fff6'); } }
     switch (e.k) {
       case 'jump': case 'walljump': rig.squash(4.2); fx.puff(e.x, e.y, 5, e.k === 'walljump' ? -(e.v ?? 0) : 0); sound.fx(e.k); break;
       case 'doublejump': rig.squash(5); fx.ring(e.x, e.y, 62, '#b8fff6', 0.3); fx.puff(e.x, e.y, 8); fx.burst(e.x, e.y, 8, ['#fff', '#2fd0c5', '#ff6f73'], 170, -60, 5); sound.fx(e.k); break;
@@ -187,6 +194,10 @@ export class Game {
     if (this.hintA > 0.02 && this.hintKey) {
       const s = HINTS[this.hintKey], tw = rich(g, s, 0, 0, 22, this.input.device, CREAM, false);
       g.save(); g.globalAlpha = this.hintA; g.translate(w / 2, VIEW_H - 60 + (1 - this.hintA) * 40); panel(g, -tw / 2 - 30, -27, tw + 60, 54, 27, 0.74); rich(g, s, 0, 1, 22, this.input.device); g.restore();
+    }
+    if (this.lesson && this.lessonIn > 0.02) {
+      const u = this.lesson, done = this.lessonDone >= 0, how = done ? 'Nice! You have got it.' : u.how, tw = Math.max(260, rich(g, how, 0, 0, 24, this.input.device, CREAM, false)), y = 150 - (1 - this.lessonIn) * 30, pop = done ? 1 + Math.max(0, 0.3 - this.lessonDone) * 0.3 : 1 + Math.sin(this.t * 4) * 0.008;
+      g.save(); g.globalAlpha = Math.min(1, this.lessonIn) * (done ? Math.min(1, (1.8 - this.lessonDone) * 3) : 1); g.translate(w / 2, y); g.scale(pop, pop); panel(g, -tw / 2 - 36, -50, tw + 72, 100, 30, 0.86); label(g, done ? u.name : `New move: ${u.name}`, 0, -22, 22, done ? MINT : GOLD); rich(g, how, 0, 17, 24, this.input.device); g.restore();
     }
     if (this.banner > 0) {
       const a = Math.min(1, this.banner * 2.5, (2.6 - this.banner) * 4); g.save(); g.globalAlpha = a; g.translate(0, (1 - a) * 14); label(g, L.name, w / 2, 206, 62, CREAM, 'center', true, 700); label(g, L.tooth, w / 2, 256, 25, GOLD, 'center', true, 500); g.restore();
