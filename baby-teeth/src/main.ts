@@ -7,7 +7,7 @@ import { CREAM, GOLD, MINT, SOFT, button, label, panel, rich, star, FONT } from 
 import { HeroRig } from './render/hero';
 import { newState } from './sim';
 import { UNLOCKS, movesFor, restart, save, store, untold } from './save';
-import { Engine } from './gfx/engine';
+import { Engine, QUALITY } from './gfx/engine';
 import { Mouth } from './gfx/mouth';
 import { Stage } from './gfx/stage';
 import { Hero3 } from './gfx/hero3';
@@ -15,7 +15,7 @@ import { shootIcons } from './gfx/icons';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#ui')!, world = document.querySelector<HTMLCanvasElement>('#world')!, g = canvas.getContext('2d')!;
 const input = new Input(), sound = new Sound(), icons = shootIcons(), engine = new Engine(world);
-sound.musicOn = save.music; sound.sfxOn = save.sfx;
+ sound.musicOn = save.music; sound.sfxOn = save.sfx;
 input.onFirstInput = () => sound.unlock();
 const levels = make.map(f => f()), SPOT = levels.map(l => l.spot);
 
@@ -30,7 +30,9 @@ const locked = (i: number) => { const n = nextUp(); return n >= 0 && i > n && !s
 let shown = 0, learned: (typeof UNLOCKS)[number] | null = null, nope = 0, fresh = false, newBest = false, mouse = { x: 0, y: 0, nx: 0, ny: 0, click: false }, buttons: { x: number; y: number; w: number; h: number; go: () => void; hover: () => void }[] = [];
 
 // --- The mouth: map, title and level backdrop
+if (save.gfx !== undefined) { engine.fixed = true; engine.setLevel(save.gfx); }
 const mouth = new Mouth(engine.env, true), backdrop = new Mouth(engine.env, false), rig = new HeroRig(), model = newState(levels[0]).p, squirt = new Hero3();
+const DEEP = new THREE.Color(0x1c0410), COOL = new THREE.Color('#d4ccf2');
 squirt.root.traverse(o => { o.castShadow = true; }); const perch = new THREE.Group(); squirt.addTo(perch); mouth.scene.add(perch);
 const eye = new THREE.Vector3(0, 0.2, 25), aim = new THREE.Vector3(0, -0.1, 0), stand = new THREE.Vector3(); let hopT = 1, tip = 0; const hopFrom = new THREE.Vector3();
 function paintTeeth(dt: number) {
@@ -46,7 +48,7 @@ function mouthScene(dt: number) {
   if (hopT < 1) { hopT = Math.min(1, hopT + dt * 2.6); stand.lerpVectors(hopFrom, a, hopT); stand.y += Math.sin(hopT * Math.PI) * (top ? -0.8 : 1); if (hopT >= 1) rig.squash(-6); } else stand.copy(a);
   model.x = 0; model.y = 0; model.vx = 0; model.vy = hopT < 1 ? (hopT < 0.5 ? -400 : 350) : 0; model.grounded = hopT >= 1; model.dead = 0; model.inv = 0; rig.update(model, Math.max(dt, 0.0001)); rig.sq += Math.sin(t * 2.4) * 0.0025;
   tip += ((top ? Math.PI : 0) - tip) * Math.min(1, dt * 11); perch.rotation.z = tip;      // paste is sticky, so he hangs from the upper teeth
-  perch.position.copy(stand); perch.scale.setScalar(title ? 1.75 : 1.25); squirt.update(model, rig, 0, 0, t, dt); engine.render(mouth.scene, mouth.cam, undefined, 1.25);
+  perch.position.copy(stand); perch.scale.setScalar(title ? 1.75 : 1.25); squirt.update(model, rig, 0, 0, t, dt); engine.render(mouth.scene, mouth.cam, { vignette: 1.25, ao: 0.8, focus: [0, mouth.cam.position.z + 1, mouth.cam.position.z + 12], lens: 0.9, fog: DEEP, fogAmount: 0.035, bloom: 0.24, sat: 1.1, shade: COOL }, t);
 }
 const onScreen = (v: THREE.Vector3) => { const p = v.clone().project(mouth.cam); return { x: (p.x * 0.5 + 0.5) * W, y: (0.5 - p.y * 0.5) * VIEW_H }; };
 
@@ -133,9 +135,10 @@ function map(dt: number) {
 
 function shade(a: number) { g.fillStyle = `rgba(30,4,22,${a})`; g.fillRect(0, 0, W, VIEW_H); }
 function pause() {
-  game!.draw(g, false); shade(0.5); panel(g, W / 2 - 235, 92, 470, 520, 38, 0.86); label(g, 'Paused', W / 2, 146, 44);
-  menu([['Keep going', resume], ['Start again', () => go(() => open(pick))], ...soundItems(), ['Back to the map', () => go(toMap)]], W / 2, 196, 330);
-  const known = movesFor(ids); rich(g, `{jump} jump   {dash} dash   {splat} splat${known & 2 ? '   {shoot} shoot' : ''}`, W / 2, 562, 19, input.device); if (input.pressed('pause') || input.pressed('back')) resume();
+  game!.draw(g, false); shade(0.5); panel(g, W / 2 - 235, 62, 470, 590, 38, 0.86); label(g, 'Paused', W / 2, 114, 44);
+  menu([['Keep going', resume], ['Start again', () => go(() => open(pick))], ...soundItems(), [`Graphics: ${QUALITY[engine.level].toLowerCase()}`, () => { save.gfx = (engine.level + 2) % 3; engine.fixed = true; engine.setLevel(save.gfx); store(); }], ['Back to the map', () => go(toMap)]], W / 2, 158, 330);
+  label(g, `${Math.round(engine.fps)} frames a second`, W / 2, 548, 17);
+  const known = movesFor(ids); rich(g, `{jump} jump   {dash} dash   {splat} splat${known & 2 ? '   {shoot} shoot' : ''}`, W / 2, 600, 19, input.device); if (input.pressed('pause') || input.pressed('back')) resume();
 }
 function resume() { scene = 'play'; sound.levels(); }
 function results(dt: number) {

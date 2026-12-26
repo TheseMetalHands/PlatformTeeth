@@ -5,7 +5,7 @@ import { ACID, Enemy, Level, ONEWAY, SPIKE, T, TARTAR, enemyPos, moverPos, ropeE
 import { BUBBLE_BACK, CRUMBLE_BACK, CRUMBLE_HOLD, SimState, bubbleReady, crumbleSolid, gateOpen } from '../sim';
 import { figurine } from './hero3';
 import { Extras } from './extras';
-import { NOISE, biscuit, candyGlass, cotton, dress, eyeGlow, film, gloss, gold, ink, slime, sugar, tartarRock, wood } from './materials';
+import { NOISE, noise, biscuit, candyGlass, cotton, dress, eyeGlow, film, gloss, gold, ink, slime, sugar, tartarRock, wood } from './materials';
 
 export const ball = new THREE.SphereGeometry(1, 28, 20), U = 1 / T;
 type V3 = [number, number, number];
@@ -81,14 +81,14 @@ export class SodaPool {
     const g = new THREE.BoxGeometry(w, depth, 3.6, Math.round(w * 3), 1, 6); g.translate(x0 + w / 2, -depth / 2, -0.75);
     const wave = 'if(position.y>-.01){ transformed.y+=sin(position.x*1.5+uT*2.6)*.09+sin(position.x*3.1-uT*3.7+position.z*2.)*.05; }';
     this.root.add(new THREE.Mesh(g, dress(new THREE.MeshPhysicalMaterial({ color: 0x32100a, roughness: 0.08, clearcoat: 1, transparent: true, opacity: 0.92 }), {
-      uniforms: { uT: this.u }, vHead: 'uniform float uT;', vert: wave, fHead: 'uniform float uT;', bump: 'fbm(vec3(vWp.xy*1.6,uT*.5))*.12',
-      glow: 'float d=clamp(-vOp.y*.22,0.,1.); totalEmissiveRadiance+=mix(vec3(.30,.075,.015),vec3(.035,.006,.008),d)+vec3(.9,.4,.12)*pow(1.-ndv,3.)*.4;',
+      uniforms: { uT: this.u }, vHead: 'uniform float uT;', vert: wave, fHead: 'uniform float uT;', bump: 'fbm(vec3(vWp.xz*1.3+vWp.y,uT*.7))*.16+vn(vec3(vWp.xy*3.4,uT))*.04',
+      glow: 'float d=clamp(-vOp.y*.22,0.,1.); totalEmissiveRadiance+=mix(vec3(.17,.040,.012),vec3(.022,.004,.006),d)+vec3(.9,.4,.12)*pow(1.-ndv,3.)*.4; float ca=1.-abs(2.*fbm(vec3(vWp.xy*vec2(.9,.55)+vec2(0.,-uT*.18),uT*.22))-1.); totalEmissiveRadiance+=vec3(.62,.20,.05)*pow(ca,7.)*(1.-d)*.16; totalEmissiveRadiance+=vec3(1.,.55,.22)*smoothstep(.34,0.,-vOp.y)*(.35+.3*vn(vec3(vWp.x*4.,vWp.y*4.-uT*2.,uT)));',
     })));
-    const n = Math.round(w * 7); this.foam = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), gloss(0xffe6c2, 0.35, { emissive: 0x7a4a20, emissiveIntensity: 0.35 }), n); this.fizz = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshPhysicalMaterial({ color: 0xffd9b0, roughness: 0.1, transparent: true, opacity: 0.6 }), Math.round(w * 4)); this.foam.frustumCulled = this.fizz.frustumCulled = false; this.root.add(this.foam, this.fizz);
+    const n = Math.round(w * 15); this.foam = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), gloss(0xffe6c2, 0.35, { emissive: 0x7a4a20, emissiveIntensity: 0.35 }), n); this.fizz = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshPhysicalMaterial({ color: 0xffd9b0, roughness: 0.1, transparent: true, opacity: 0.6 }), Math.round(w * 4)); this.foam.frustumCulled = this.fizz.frustumCulled = false; this.root.add(this.foam, this.fizz);
   }
   update(y: number, t: number) {
     this.root.position.y = y; this.u.value = t;
-    const n = this.foam.count; for (let i = 0; i < n; i++) { const x = this.x0 + (i + 0.5) / n * this.w, r = 0.07 + h1(i) * 0.13 + Math.sin(t * 3 + i) * 0.015, z = -1.9 + h1(i * 3) * 2.9; this.m.makeScale(r, r * 0.8, r).setPosition(x, Math.sin(x * 1.5 + t * 2.6) * 0.09 + 0.03, z); this.foam.setMatrixAt(i, this.m); } this.foam.instanceMatrix.needsUpdate = true;
+    const n = this.foam.count; for (let i = 0; i < n; i++) { const x = this.x0 + (i + 0.5) / n * this.w, r = (0.035 + h1(i) ** 3 * 0.2) * (0.55 + 0.75 * (0.5 + 0.5 * Math.sin(x * 0.9 + h1(i * 3) * 2 + t * 0.35))) * (1 + Math.sin(t * 3 + i) * 0.08), z = -1.9 + h1(i * 3) * 2.9; this.m.makeScale(r, r * 0.8, r).setPosition(x, Math.sin(x * 1.5 + t * 2.6) * 0.09 + 0.03, z); this.foam.setMatrixAt(i, this.m); } this.foam.instanceMatrix.needsUpdate = true;
     const d = Math.min(this.depth, 13) - 0.6; for (let i = 0; i < this.fizz.count; i++) { const r = 0.025 + h1(i * 7) * 0.06, k = (t * (0.6 + h1(i * 5) * 1.2) + h1(i) * d) % d; this.m.makeScale(r, r, r).setPosition(this.x0 + ((h1(i * 11) * this.w + Math.sin(t * 2 + i) * 0.08 + this.w) % this.w), -d + k, 1.02); this.fizz.setMatrixAt(i, this.m); } this.fizz.instanceMatrix.needsUpdate = true;
   }
 }
@@ -157,7 +157,7 @@ export class Props3 {
     for (let i = 0; i < 4; i++) { const o = mesh(lumpy(0.17, i, 0.06, 3), i % 2 ? k.white : k.teal); o.visible = false; this.blobs.push(o); root.add(o); }
     this.extras = new Extras(L, k); root.add(this.extras.root);
     this.goal = goldBrush(k); this.goal.position.set(L.goal.x * U, -L.goal.y * U, 0); root.add(this.goal); const cm = film(0xb57bff); this.films.push(cm); this.cage = mesh(new THREE.SphereGeometry(1.5, 40, 28), cm, [L.goal.x * U, -L.goal.y * U + 1.3, 0], 1, false); root.add(this.cage);
-    this.rays = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    this.rays = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...noise, uT: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec2 v; uniform float uT; ${NOISE} void main(){ float r=length(v)*2., a=atan(v.y,v.x); float k=.5+.5*sin(a*9.+uT*.5); k*=.5+.5*sin(a*5.-uT*.8); float f=(1.-smoothstep(.05,1.,r)); gl_FragColor=vec4(vec3(1.,.74,.28)*(k*f*f*.55+f*f*f*f*.55),1.); }` })); this.rays.position.set(L.goal.x * U, -L.goal.y * U + 1.3, -0.9); root.add(this.rays);
   }
 

@@ -1,9 +1,10 @@
 // The playable tooth: enamel body, the grime on it, and the cave wall behind.
 import * as THREE from 'three';
 import { FROST, Level, SOLID, T, isSlope, slopeHeight } from '../level';
-import { moodOf } from './moods';
+import { Palette, moodOf } from './moods';
 import { Pt, trace } from './trace';
 import { dress, flesh } from './materials';
+import { Sprouts } from './world';
 
 export const FRONT = 1.1, BACK = -2.4, BEVEL = 0.24;
 
@@ -24,6 +25,9 @@ export function roundLoop(l: Pt[], radius: number): THREE.Vector2[] {
 }
 
 /** How deep each point is inside the tooth, in tiles, as a texture the enamel shader reads. */
+const maps: THREE.Texture[] = [], perLevel = <X extends THREE.Texture>(t: X) => { maps.push(t); return t; };
+/** Lets go of the last level's maps. */
+export function freeMaps() { for (const t of maps.splice(0)) t.dispose(); }
 function depthMap(L: Level) {
   const R = 8, w = L.w * R, h = L.h * R, d = new Float32Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -35,10 +39,10 @@ function depthMap(L: Level) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (d[i]) d[i] = Math.min(d[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.414, at(x + 1, y - 1) + 1.414); }
   for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (d[i]) d[i] = Math.min(d[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.414, at(x - 1, y + 1) + 1.414); }
   const px = new Uint8Array(w * h); for (let i = 0; i < px.length; i++) px[i] = Math.min(255, d[i] / R / 6 * 255);
-  const t = new THREE.DataTexture(px, w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(px, w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return perLevel(t);
 }
 
-export function buildTooth(L: Level) {
+export function buildTooth(L: Level, time: THREE.IUniform) {
   const group = new THREE.Group(), loops = trace(L).map(l => roundLoop(l, 0.32));
   // The biggest loop is always an outside edge, so its winding tells solids from holes.
   const areas = loops.map(l => THREE.ShapeUtils.area(l)), big = areas.reduce((b, v) => (Math.abs(v) > Math.abs(b) ? v : b), 0);
@@ -47,17 +51,27 @@ export function buildTooth(L: Level) {
   for (const h of inners) shapes.find(s => inside(h[0], s.o))?.holes.push(h);
 
   const map = depthMap(L), c = moodOf(L);
-  const mat = dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.14 }), {
-    uniforms: { uMap: { value: map }, uSize: { value: new THREE.Vector2(L.w, L.h) } },
-    fHead: 'uniform sampler2D uMap; uniform vec2 uSize; float deep(){ return texture2D(uMap, vec2(vWp.x,-vWp.y)/uSize).r*6.; }',
-    color: `float d=deep()+(fbm(vWp*vec3(1.1,1.1,.6))-.5)*.7; vec3 c=mix(${vec(c.enamel)},${vec(c.warm)},smoothstep(.35,1.5,d)); c=mix(c,${vec(c.deep)},smoothstep(1.6,5.2,d)*.8);
-      float line=sin(d*13.+fbm(vWp*1.7)*5.); c*=1.-.05*smoothstep(.3,1.,line)*smoothstep(.5,1.4,d); c*=.93+.13*fbm(vWp*vec3(5.,.7,5.));
-      float crack=abs(fbm(vWp*vec3(.9,.5,.9)+11.)-.5); c*=1.-.16*(1.-smoothstep(0.,.007,crack))*smoothstep(.55,.65,vn(vWp*.6));
-      diffuseColor.rgb=c;`,
-    rough: 'roughnessFactor+=.22*smoothstep(1.,3.5,deep())+.1*vn(vWp*3.);',
-    bump: 'fbm(vWp*vec3(1.5,.55,1.5))*.16+vn(vWp*vec3(8.,1.2,8.))*.012',
-    // A little light carried through the thin outer enamel.
-    glow: `float d=deep(); totalEmissiveRadiance+=mix(vec3(.030,.028,.032),vec3(.05,.016,.010),smoothstep(.2,2.5,d))+vec3(.55,.3,.28)*.14*pow(1.-ndv,3.);`,
+  const mat = dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, clearcoat: 0.85, clearcoatRoughness: 0.1 }), {
+    uniforms: { uMap: { value: map }, uSize: { value: new THREE.Vector2(L.w, L.h) }, uT: time },
+    fHead: `uniform sampler2D uMap; uniform vec2 uSize; uniform float uT; float dp(vec2 p){ return texture2D(uMap, vec2(p.x,-p.y)/uSize).r*6.; } float deep(){ return dp(vWp.xy); }
+      float ridge(vec3 p){ return 1.-abs(vn(p)*2.-1.); }
+      // Veins at two depths. Shifting each by the view angle makes the inside look hollow and glassy.
+      float vein(vec2 p,float s){ vec2 w=vec2(vn(vec3(p*.7,s)),vn(vec3(p*.7,s+7.)))*1.6; float a=ridge(vec3((p+w)*.62,s)), b=ridge(vec3((p+w)*1.5,s+3.)); return smoothstep(.93,1.,a)+.45*smoothstep(.94,1.,b)*smoothstep(.55,.9,a); }`,
+    color: `float d0=deep(), wob=(fbm(vWp*vec3(1.1,1.1,.6))-.5)*.7, d=d0+wob; vec2 e=vec2(.35,0.), gr=vec2(dp(vWp.xy+e)-dp(vWp.xy-e),dp(vWp.xy+e.yx)-dp(vWp.xy-e.yx)); gr/=length(gr)+.02; float side=smoothstep(.35,.65,abs(gr.x));
+      // Clear outer enamel, a crisp seam, then fibrous dentine running inwards, then living pulp
+      vec3 c=mix(${vec(c.enamel)}*1.04,mix(${vec(c.enamel)},${vec(c.warm)},.5),smoothstep(.1,.95,d)); float seam=d0-.86-.34*(fbm(vWp*vec3(1.5,1.5,.7)+5.)-.5)-.05*vn(vWp*5.);
+      float fib=mix(fbm(vec3(vWp.x*4.2+wob*1.5,vWp.y*.42,1.)),fbm(vec3(vWp.x*.42,vWp.y*4.2+wob*1.5,6.)),side), fine=mix(vn(vec3(vWp.x*15.,vWp.y*1.,3.)),vn(vec3(vWp.x*1.,vWp.y*15.,3.)),side); vec3 den=mix(${vec(c.warm)},${vec(c.deep)},smoothstep(1.1,3.1,d)); den*=.80+.26*fib+.07*fine+.16*(fbm(vWp*1.3+30.)-.4); den=mix(den,den*den*1.45,.3);
+      c=mix(c,den,smoothstep(-.05,.07,seam)); c*=1.-.42*exp(-seam*seam*260.); c+=.10*exp(-pow(seam+.13,2.)*150.);
+      float bands=sin(d*15.+fbm(vWp*1.7)*4.); c*=1.-.06*smoothstep(.2,1.,bands)*smoothstep(.95,.6,d);
+      vec3 pulp=mix(${vec(c.deep)}*.34,${vec(c.pulp)}*.13,fbm(vWp*.9+4.)); float in_=smoothstep(2.5,4.5,d+(fbm(vWp*.55+9.)-.5)*1.6); c=mix(c,pulp,in_);
+      float crack=abs(fbm(vWp*vec3(.9,.5,.9)+11.)-.5); c*=1.-.3*(1.-smoothstep(0.,.008,crack))*smoothstep(.5,.62,vn(vWp*.6))*(1.-in_);
+      diffuseColor.rgb=c*mix(1.,.52,smoothstep(1.2,5.6,d0));`,
+    rough: 'float d=deep(); roughnessFactor=mix(.17,.62,smoothstep(.8,1.3,d)); roughnessFactor=mix(roughnessFactor,.3,smoothstep(3.,4.6,d))+.1*vn(vWp*3.);',
+    bump: 'fbm(vWp*vec3(1.5,.55,1.5))*mix(.08,.22,smoothstep(.9,2.6,dp(vWp.xy)))+vn(vWp*vec3(8.,1.2,8.))*.010',
+    glow: `float d=deep(), in_=smoothstep(2.7,4.7,d+(fbm(vWp*.55+9.)-.5)*1.6), front=smoothstep(.6,.95,normal.z); vec2 look=(cameraPosition.xy-vWp.xy)*.045; vec3 pc=${vec(c.pulp)};
+      float beat=.72+.28*sin(uT*1.7-length(vWp.xy-cameraPosition.xy)*.35); float v1=vein(vWp.xy+look,2.), v2=vein(vWp.xy*1.25+look*3.4+30.,8.);
+      totalEmissiveRadiance+=front*in_*pc*(v1*.55*beat+v2*.16+.035)+pc*.05*smoothstep(1.4,3.,d)*front*(1.-in_);
+      totalEmissiveRadiance+=vec3(.030,.030,.038)*(1.-smoothstep(.2,1.3,d))+mix(vec3(.55,.42,.40),pc,.25)*.20*pow(1.-ndv,3.);`,
   });
   for (const s of shapes) { const m = new THREE.Mesh(slab(s.o, s.holes), mat); m.castShadow = m.receiveShadow = true; group.add(m); }
   return group;
@@ -87,10 +101,11 @@ const n1 = (x: number) => { const i = Math.floor(x), f = x - i, r = (k: number) 
 const n2 = (x: number, y: number) => 0.5 * (n1(x + 17.3 * Math.floor(y)) * (1 - (y - Math.floor(y))) + n1(x + 17.3 * (Math.floor(y) + 1)) * (y - Math.floor(y))) + 0.5 * n1(x * 2.3 + y * 1.9);
 
 export class Grime {
-  mesh: THREE.Mesh; private tex: THREE.DataTexture; private data: Uint8Array; private live = new Map<number, number>();
+  mesh: THREE.Mesh; sprouts: Sprouts; private time = { value: 0 }; private tex: THREE.DataTexture; private data: Uint8Array; private live = new Map<number, number>();
   constructor(L: Level) {
     this.data = new Uint8Array(L.w * L.h * 4);
-    this.tex = new THREE.DataTexture(this.data, L.w, L.h); this.tex.needsUpdate = true;
+    this.tex = perLevel(new THREE.DataTexture(this.data, L.w, L.h)); this.tex.needsUpdate = true;
+    const spots: ConstructorParameters<typeof Sprouts>[0] = [];
     const pos: number[] = [], nor: number[] = [], thick: number[] = [], cell: number[] = [], prof: number[] = [], kind: number[] = [], idx: number[] = [];
     const NX = 18, V = [0, 0.18, 0.34, 0.5, 0.55, 0.6, 0.65, 0.7, 0.76, 0.82, 0.88, 0.94, 1];
     const solid = (x: number, y: number) => { const t = L.tiles[Math.max(0, y) * L.w + x]; return t === SOLID || isSlope(t); };
@@ -107,6 +122,10 @@ export class Grime {
         if (v <= 0.65) { const a = (v - 0.5) / 0.15 * Math.PI / 2; return [x, y - BEVEL + Math.cos(a) * (BEVEL + lump), FRONT - BEVEL + Math.sin(a) * (BEVEL + lump), lump]; }
         const s = (v - 0.65) / 0.35, th = lump * (1 + s * 0.7) * Math.sqrt(Math.max(0, 1 - s ** 6)) - (s === 1 ? 0.02 : 0); return [x, y - BEVEL - drip * s, FRONT + th, lump];
       };
+      if (!L.coat[i]) for (let j = 0; j < 9; j++) {
+        const s = n1(i * 3.7 + j * 11.3), clump = n1((tx + j / 9) * 0.8 + 50); if (clump < 0.42 || s < 0.2) continue;
+        const f = (j + n1(i + j * 5.1)) / 9, v = n1(i * 1.9 + j * 2.7) * 0.52, p = P(f, v, 1); spots.push({ x: p[0], y: p[1] - 0.03, z: p[2], cx: (tx + 0.5) / L.w, cy: (ty + 0.5) / L.h, seed: n1(i * 7.7 + j * 3.1) * clump, tilt: 0 });
+      }
       const base = pos.length / 3;
       for (let a = 0; a <= NX; a++) for (const v of V) {
         const f = a / NX, p = P(f, v, 1), q = P(f, v, 0.0), e = 0.01, u1 = P(f + e, v, 1), u0 = P(f - e, v, 1), w = Math.min(v, 0.93), v1 = P(f, w + e, 1), v0 = P(f, Math.max(0, w - e), 1);
@@ -119,49 +138,58 @@ export class Grime {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('aIn', new THREE.Float32BufferAttribute(thick, 3)); g.setAttribute('aCell', new THREE.Float32BufferAttribute(cell, 2)); g.setAttribute('aV', new THREE.Float32BufferAttribute(prof, 1)); g.setAttribute('aK', new THREE.Float32BufferAttribute(kind, 1)); g.setIndex(idx);
     const mat = dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1, side: THREE.DoubleSide }), {
-      uniforms: { uClean: { value: this.tex } },
+      uniforms: { uClean: { value: this.tex }, uT: this.time },
       vHead: 'attribute vec3 aIn; attribute vec2 aCell; attribute float aV, aK; uniform sampler2D uClean; varying float vC, vV, vK;',
       vert: 'vC=texture2D(uClean,aCell).r; vV=aV; vK=aK; if(aK>.5 && aK<1.5) transformed-=aIn*.7*(1.-vC); transformed+=aIn*smoothstep(0.,.8,vC)*.86; transformed.y+=.012*vC;',
       normal: 'objectNormal=normalize(mix(objectNormal,-normalize(aIn+vec3(0.,-1e-5,0.)),smoothstep(.1,.9,texture2D(uClean,aCell).r)));',
-      fHead: 'varying float vC, vV, vK;',
-      color: `if(vC>.02 && vV>.70-.02*vn(vWp*9.)+(1.-vC)*.32) discard; float n=fbm(vWp*3.1); vec3 dirt=mix(vec3(.36,.26,.035),vec3(.80,.62,.12),smoothstep(.25,.72,n)); dirt=mix(dirt,vec3(.50,.52,.10),smoothstep(.5,.8,vn(vWp*1.4+4.))*.55);
-        if(vK>.5 && vK<1.5) dirt=mix(vec3(.20,.055,.01),vec3(.52,.19,.03),smoothstep(.3,.7,fbm(vWp*vec3(1.2,4.,1.2))));
+      fHead: 'varying float vC, vV, vK; uniform float uT;',
+      color: `if(vC>.02 && vV>.70-.05*vn(vWp*vec3(3.,1.,1.))-.02*vn(vWp*9.)+(1.-vC)*.32) discard; float n=fbm(vWp*3.1), pits=smoothstep(.62,.80,vn(vWp*7.5+2.)); vec3 dirt=mix(vec3(.20,.12,.015),vec3(.78,.55,.07),smoothstep(.22,.70,n)); dirt=mix(dirt,vec3(.40,.47,.07),smoothstep(.45,.78,vn(vWp*1.1+4.))*.7); dirt=mix(dirt,vec3(.62,.24,.05),smoothstep(.62,.85,vn(vWp*.8+20.))*.55); dirt*=1.-.5*pits; dirt*=mix(1.,.62,smoothstep(.66,1.,vV));
+        if(vK>.5 && vK<1.5) dirt=mix(vec3(.16,.04,.006),vec3(.56,.20,.03),smoothstep(.3,.7,fbm(vWp*vec3(1.2,4.,1.2))));
         if(vK>1.5) dirt=mix(vec3(.62,.84,.97),dirt,smoothstep(.45,.62,n)*.8);
-        diffuseColor.rgb=mix(dirt,vK>1.5 ? vec3(.62,.90,1.) : vec3(.93,1.,.99),smoothstep(.2,.9,vC));`,
-      rough: 'roughnessFactor=mix(vK>.5 ? .12 : .3+.25*vn(vWp*6.),.06,vC);',
-      bump: '(fbm(vWp*5.5)*.10+vn(vWp*16.)*.01)*(1.-vC)',
-      glow: 'if(vK>1.5) totalEmissiveRadiance+=vec3(.08,.22,.34)*(.5+pow(1.-ndv,2.))+vec3(1.)*step(.975,vn(vWp*24.))*.6; float edge=smoothstep(.62,.68,vV); totalEmissiveRadiance+=vC*(vec3(.10,.17,.17)+vec3(.05,.55,.50)*edge)+vC*(1.-vC)*4.*vec3(.7,1.6,1.5)+(1.-vC)*vec3(.30,.20,.02)*(.12+.3*pow(1.-ndv,2.));',
+        diffuseColor.rgb=mix(dirt,vK>1.5 ? vec3(.62,.90,1.) : mix(vec3(.60,.74,.72),vec3(.74,.84,.83),smoothstep(.2,.7,fbm(vWp*2.))),smoothstep(.2,.9,vC));`,
+      rough: 'roughnessFactor=mix(vK>.5 ? .12 : .16+.4*vn(vWp*6.),.05,vC);',
+      bump: '(fbm(vWp*4.5)*.13-smoothstep(.62,.80,vn(vWp*7.5+2.))*.035+vn(vWp*16.)*.008)*(1.-vC)+vC*fbm(vWp*1.6)*.03',
+      glow: `if(vK>1.5) totalEmissiveRadiance+=vec3(.08,.22,.34)*(.5+pow(1.-ndv,2.))+vec3(1.)*step(.975,vn(vWp*24.))*.6; float edge=smoothstep(.58,.68,vV);
+        float wet=fbm(vec3(vWp.x*1.6+uT*.25,vWp.z*2.2,uT*.3)); float ca=pow(1.-abs(wet*2.-1.),9.); vec3 cell=floor(vWp*5.5); float tw=h31(cell+3.); vec3 fc=fract(vWp*5.5)-.5; float star=step(.90,tw)*pow(max(0.,sin(uT*(1.2+tw*2.)+tw*90.)),12.)*exp(-dot(fc,fc)*60.);
+        totalEmissiveRadiance+=vC*(vec3(.015,.035,.035)+vec3(.02,.24,.22)*edge+vec3(.10,.26,.25)*ca+vec3(1.6,2.,2.)*star)+vC*(1.-vC)*4.*vec3(.16,.62,.58)+(1.-vC)*vec3(.42,.24,.02)*(.05+.42*pow(1.-ndv,2.5));`,
     });
-    this.mesh = new THREE.Mesh(g, mat); this.mesh.receiveShadow = true;
+    this.mesh = new THREE.Mesh(g, mat); this.mesh.receiveShadow = true; this.sprouts = new Sprouts(spots, this.tex);
   }
   clean(i: number) { if (!this.live.has(i) && this.data[i * 4] < 255) this.live.set(i, 0); }
-  update(dt: number) {
-    if (!this.live.size) return;
+  update(dt: number, t: number, hero: THREE.Vector3) {
+    this.time.value = t; this.sprouts.update(t, hero); if (!this.live.size) return;
     for (const [i, a] of this.live) { const v = Math.min(1, a + dt * 3.2); this.data[i * 4] = v * 255; if (v >= 1) this.live.delete(i); else this.live.set(i, v); }
     this.tex.needsUpdate = true;
   }
 }
 
-/** Old dentine at the back of the molar's caves, with sugar crystals growing in it. */
-export function caveWall(L: Level) {
-  const top = 17, h = L.h - top + 12, g = new THREE.PlaneGeometry(L.w + 20, h, Math.round((L.w + 20) * 1.6), Math.round(h * 1.6)), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, (n2(x * 0.45 + 40, y * 0.45 + 40) - 0.5) * 1.5 + (n2(x * 1.3 + 9, y * 1.3 + 70) - 0.5) * 0.5); }
+/** The pulp chamber behind a molar's caves: folded, glistening walls threaded with glowing vessels and sugar crystals. */
+export function caveWall(L: Level, time: THREE.IUniform, look: Palette) {
+  const top = 17, h = L.h - top + 14, W = L.w + 24, g = new THREE.PlaneGeometry(W, h, Math.round(W * 2), Math.round(h * 2)), p = g.attributes.position, Z = BACK - 3.4;
+  const fold = (x: number, y: number) => { const wx = x + n2(x * 0.2 + 9, y * 0.2) * 5, wy = y + n2(x * 0.2 + 60, y * 0.2 + 7) * 5, r = 1 - Math.abs(n2(wx * 0.2 + 40, wy * 0.13 + 40) * 2 - 1); return r * r * 2.9 - 1.3 + (n2(x * 0.9 + 9, y * 0.9 + 70) - 0.5) * 0.6; };
+  for (let i = 0; i < p.count; i++) p.setZ(i, fold(p.getX(i) + 200, p.getY(i) + 200));
   g.computeVertexNormals();
-  const wall = new THREE.Mesh(g, dress(new THREE.MeshPhysicalMaterial({ color: 0x93463c, roughness: 0.62, clearcoat: 0.5, clearcoatRoughness: 0.35 }), {
-    color: 'float n=fbm(vWp*.8); diffuseColor.rgb*=mix(vec3(.38,.26,.42),vec3(1.35,1.1,.9),n); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.03,.09),smoothstep(24.,46.,-vWp.y)*.55);',
-    bump: 'fbm(vWp*1.7)*.4+vn(vWp*9.)*.02', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.5,.18,.2)*.22;',
+  const wall = new THREE.Mesh(g, dress(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(look.deep).lerp(new THREE.Color(0x8a2a38), 0.55), roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.3 }), {
+    uniforms: { uT: time }, fHead: 'uniform float uT;',
+    color: 'float n=fbm(vWp*.7); diffuseColor.rgb*=mix(vec3(.30,.20,.36),vec3(1.25,1.0,.9),n)*smoothstep(-2.,1.4,vOp.z+.6)*1.1; diffuseColor.rgb*=.8+.35*vn(vWp*vec3(1.,5.,1.));',
+    bump: 'fbm(vWp*1.2)*.26',
+    glow: `vec2 w=vec2(vn(vec3(vWp.xy*.35,1.)),vn(vec3(vWp.xy*.35,9.)))*3.; float a=1.-abs(vn(vec3((vWp.xy+w)*.34,4.))*2.-1.), b=1.-abs(vn(vec3((vWp.xy+w)*.9,14.))*2.-1.); float v=smoothstep(.955,1.,a)+.4*smoothstep(.95,1.,b)*smoothstep(.5,.9,a);
+      vec3 pc=${vec(look.pulp)}; float beat=.65+.35*sin(uT*1.7-vWp.x*.25-vWp.y*.2); totalEmissiveRadiance+=pc*v*.42*beat+pc*.022+diffuseColor.rgb*vec3(.6,.16,.2)*(.05+.7*pow(1.-ndv,3.));`,
   }));
-  wall.position.set(L.w / 2, -top - h / 2 - 0.35, BACK - 0.55); wall.receiveShadow = true;
+  wall.position.set(L.w / 2, -top - h / 2 - 0.35, Z); wall.receiveShadow = true;
   const group = new THREE.Group(); group.add(wall);
-  const cg = new THREE.ConeGeometry(0.16, 1, 6); cg.translate(0, 0.5, 0);
-  const spots: THREE.Matrix4[] = [], cols: THREE.Color[] = [], q = new THREE.Quaternion(), e = new THREE.Euler();
+  // Crystals grow in fans out of the wall and up from ledges at the back
+  const cg = new THREE.CylinderGeometry(0.105, 0.15, 1, 6, 1); const tip = new THREE.ConeGeometry(0.105, 0.24, 6); tip.translate(0, 0.62, 0);
+  const join = (a: THREE.BufferGeometry, b: THREE.BufferGeometry) => { const A = a.toNonIndexed(), B = b.toNonIndexed(), o = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) o.setAttribute(k, new THREE.Float32BufferAttribute([...A.attributes[k].array, ...B.attributes[k].array], 3)); o.translate(0, 0.45, 0); o.computeVertexNormals(); return o; };
+  const geo = join(cg, tip), spots: THREE.Matrix4[] = [], cols: THREE.Color[] = [], q = new THREE.Quaternion(), e = new THREE.Euler(), hue = new THREE.Color(look.pulp).getHSL({ h: 0, s: 0, l: 0 }).h;
   const air = (x: number, y: number) => x > 0 && y > 0 && x < L.w && y < L.h && L.tiles[(y | 0) * L.w + (x | 0)] === 0;
-  for (let i = 0; i < 900 && spots.length < 260; i++) {
-    const x = n1(i * 3.1 + 0.5) * L.w, y = 20 + n1(i * 5.7 + 2.5) * (L.h - 22); if (!air(x, y) || n2(x * 0.16, y * 0.16) < 0.52) continue;
-    for (let k = 0; k < 4; k++) { e.set(1.1 + n1(i + k * 7.5) * 0.9, 0, (n1(i * 2 + k * 3.5) - 0.5) * 2.4); const s = 0.45 + n1(i + k * 11.5) * 0.7; spots.push(new THREE.Matrix4().compose(new THREE.Vector3(x + (k - 1.5) * 0.14, -y, BACK - 0.5), q.clone().setFromEuler(e), new THREE.Vector3(s, s, s))); cols.push(new THREE.Color().setHSL(0.86 + n1(x * 0.1 + 0.5) * 0.12, 0.75, 0.6)); }
+  for (let i = 0; i < 700 && spots.length < 300; i++) {
+    const x = n1(i * 3.1 + 0.5) * L.w, y = 20 + n1(i * 5.7 + 2.5) * (L.h - 22); if (!air(x, y) || n2(x * 0.16, y * 0.16) < 0.5) continue;
+    const lean = (n1(i * 9.1) - 0.5) * 2.4, z = Z + fold(x - L.w / 2 + 200, -y + top + h / 2 + 0.35 + 200), big = 0.55 + n1(i * 4.3) * 0.95, tint = new THREE.Color().setHSL((hue + 0.84 + n1(i * 2.3) * 0.12) % 1, 0.7, 0.42);
+    for (let k = 0; k < 7; k++) { const u = (k - 3) / 3; e.set(0.75 + n1(i + k * 7.5) * 0.5, 0, lean + u * 0.75); const s = big * (1 - Math.abs(u) * 0.55) * (0.75 + n1(i + k * 11.5) * 0.5); spots.push(new THREE.Matrix4().compose(new THREE.Vector3(x + u * 0.2 * big, -y, z - 0.42), q.clone().setFromEuler(e), new THREE.Vector3(big * 0.8, s * 1.5, big * 0.8))); cols.push(tint); }
   }
-  const im = new THREE.InstancedMesh(cg, dress(new THREE.MeshPhysicalMaterial({ roughness: 0.12, clearcoat: 1 }), { glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.30+.8*pow(1.-ndv,2.));' }), spots.length);
-  spots.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cols[i]); }); group.add(im);
+  const im = new THREE.InstancedMesh(geo, dress(new THREE.MeshPhysicalMaterial({ roughness: 0.08, clearcoat: 1, flatShading: true }), { uniforms: { uT: time }, fHead: 'uniform float uT;', color: 'diffuseColor.rgb*=.35+.8*clamp(vOp.y,0.,1.);', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.05+.5*clamp(vOp.y,0.,1.)*clamp(vOp.y,0.,1.)+.5*pow(1.-ndv,2.))*(.75+.25*sin(uT*1.3+vWp.x));' }), spots.length);
+  spots.forEach((m, i) => { im.setMatrixAt(i, m); im.setColorAt(i, cols[i]); }); im.frustumCulled = false; group.add(im);
   return group;
 }
 
@@ -169,5 +197,5 @@ export function caveWall(L: Level) {
 export function gumFloor(L: Level) {
   const g = new THREE.PlaneGeometry(L.w + 30, 9, (L.w + 30) * 2, 18); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i) + L.w / 2, z = p.getZ(i); p.setY(i, (n2(x * 0.5 + 30, z * 0.6 + 30) - 0.5) * 0.9 - Math.abs(z) * 0.12); }
-  g.computeVertexNormals(); const m = new THREE.Mesh(g, flesh(0xe0506a)); m.position.set(L.w / 2, -L.h + 0.7, -1); m.receiveShadow = true; return m;
+  g.computeVertexNormals(); const m = new THREE.Mesh(g, flesh(0xc83a50, { rough: 0.22, bump: 'fbm(vWp*1.1)*.22+vn(vWp*9.)*.015' })); m.position.set(L.w / 2, -L.h + 0.7, -1); m.receiveShadow = true; return m;
 }

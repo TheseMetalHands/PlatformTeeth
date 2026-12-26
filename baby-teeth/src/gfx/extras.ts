@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Gust, KING_CYCLE, KING_HOP, KING_WIND, Level, T, bossPos, chaseY, gustPower, queenDrops } from '../level';
 import type { SimState } from '../sim';
-import { NOISE, dress, eyeGlow, film, gloss, slime, sugar } from './materials';
+import { NOISE, noise, dress, eyeGlow, film, gloss, slime, sugar } from './materials';
 import { Kit, ball, eyes, h1, lumpy, mesh } from './props3';
 
 const U = 1 / T;
@@ -11,7 +11,7 @@ interface Part { root: THREE.Object3D; update(S: SimState, t: number, dt: number
 
 /** A jet of fizzy mouthwash with bubbles tumbling up it. */
 class Fountain implements Part {
-  root = new THREE.Group(); private u = { uT: { value: 0 }, uP: { value: 1 }, uH: { value: 1 } }; private fizz: THREE.InstancedMesh; private jet: THREE.Mesh; private m = new THREE.Matrix4(); private foam: THREE.InstancedMesh;
+  root = new THREE.Group(); private u = { ...noise, uT: { value: 0 }, uP: { value: 1 }, uH: { value: 1 } }; private fizz: THREE.InstancedMesh; private jet: THREE.Mesh; private m = new THREE.Matrix4(); private foam: THREE.InstancedMesh;
   constructor(private g: Gust, k: Kit) {
     const w = g.w * U, h = g.h * U; this.u.uH.value = h; this.root.position.set(g.x * U + w / 2, -(g.y + g.h) * U, 0);
     const geo = new THREE.CylinderGeometry(w * 0.46, w * 0.36, 1, 40, 24, true); geo.translate(0, 0.5, 0);

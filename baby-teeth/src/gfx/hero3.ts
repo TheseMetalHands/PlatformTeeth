@@ -39,7 +39,7 @@ export class Hero3 {
       color: `float a=atan(vOp.z,vOp.x)/6.2832; float s=fract(a+vOp.y+.1); float face=smoothstep(.06,.16,vOp.z)*smoothstep(.13,.20,vOp.y)*(1.-smoothstep(.56,.70,vOp.y));
         float w=fwidth(vOp.y)*.9+.006; float teal=smoothstep(.10-w,.10+w,s)*(1.-smoothstep(.34-w,.34+w,s)); float red=smoothstep(.46-w,.46+w,s)*(1.-smoothstep(.58-w,.58+w,s));
         vec3 c=vec3(.97,.98,1.); c=mix(c,vec3(.01,.60,.56),teal*(1.-face)); c=mix(c,vec3(.93,.09,.11),red*(1.-face)); diffuseColor.rgb=c;`,
-      bump: 'fbm(vOp*6.)*.02', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.07+.20*pow(1.-ndv,2.));',
+      bump: 'fbm(vOp*6.)*.02', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.05+.16*pow(1.-ndv,2.))+vec3(.55,.85,1.)*.55*pow(1.-ndv,3.5)*smoothstep(-.2,.6,normal.y+abs(normal.x)*.6);',
     });
     const b = new THREE.Mesh(dollop(), paste); b.castShadow = true; b.receiveShadow = true; this.body.add(b);
     const black = ink(), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -54,7 +54,7 @@ export class Hero3 {
     for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.42, 6, 14), white2); a.position.set(s * 0.17, 0.86, 0.1); a.rotation.z = s * 0.42; a.castShadow = true; this.arms.add(a); const f = part(teal, s * 0.17, 0.07, 0.05, 0.15, 0.095, 0.2); f.castShadow = true; this.feet.push(f); this.root.add(f); }
     this.body.add(this.arms);
     const cg = new THREE.PlaneGeometry(1, 1, 6, 5);
-    this.cape = new THREE.Mesh(cg, dress(new THREE.MeshPhysicalMaterial({ color: 0xe0202c, roughness: 0.55, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color(0xff9a8a), side: THREE.DoubleSide }), { bump: 'vn(vOp*90.)*.002', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*.12;' }));
+    this.cape = new THREE.Mesh(cg, dress(new THREE.MeshPhysicalMaterial({ color: 0xe0202c, roughness: 0.38, sheen: 1, sheenRoughness: 0.3, sheenColor: new THREE.Color(0xff9a8a), side: THREE.DoubleSide }), { bump: 'vn(vOp*90.)*.002', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*.12;' }));
     this.cape.castShadow = true; this.cape.frustumCulled = false; this.root.add(this.body);
   }
   /** The cape lives in world space, so it is added beside the hero. */

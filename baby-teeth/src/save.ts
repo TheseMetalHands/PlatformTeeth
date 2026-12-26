@@ -3,7 +3,7 @@ import { ALL_MOVES, DOUBLE, GLIDE, SHOOT, WAVE } from './sim';
 
 export interface Best { time: number; coins: boolean[]; polish: number; stars: number; }
 interface Save {
-  levels: Record<string, Best>; music: boolean; sfx: boolean;
+  levels: Record<string, Best>; music: boolean; sfx: boolean; /** Picture quality picked by hand, 0 to 2. */ gfx?: number;
   lives: number; /** Mints towards the next extra life. */ mints: number;
   /** Levels whose hidden extra life has been taken. */ found: string[];
   /** Moves already explained, as bits. */ told: number; /** Moves the player has pulled off at least once. */ tried: number;

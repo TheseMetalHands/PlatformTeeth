@@ -1,41 +1,76 @@
-// Owns the WebGL renderer: environment lighting, the blurred backdrop pass and post effects.
+// Owns the WebGL renderer: environment lighting and the frame itself. Each frame is drawn in high dynamic
+// range, then given contact shadows, depth haze, depth of field, bloom and a film-style grade.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
-const BLUR = new THREE.ShaderMaterial({
-  uniforms: { t: { value: null }, d: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector4() } }, vertexShader: VS, depthTest: false, depthWrite: false,
-  fragmentShader: `varying vec2 vUv; uniform sampler2D t; uniform vec2 d; uniform vec4 haze; void main(){ vec4 c=texture2D(t,vUv)*.1964; vec2 o1=d*1.4117,o2=d*3.2941,o3=d*5.1765;
-    c+=(texture2D(t,vUv+o1)+texture2D(t,vUv-o1))*.2969; c+=(texture2D(t,vUv+o2)+texture2D(t,vUv-o2))*.0945; c+=(texture2D(t,vUv+o3)+texture2D(t,vUv-o3))*.0104; float l=dot(c.rgb,vec3(.3,.6,.1)); c.rgb=mix(mix(c.rgb,vec3(l),haze.a*.45),haze.rgb,haze.a); gl_FragColor=c; }`,
-});
+const screen = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, extra: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${fragmentShader}`, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
+const DEPTH = /* glsl */`uniform sampler2D tDepth; uniform vec2 uClip, uTan;
+float dist(vec2 u){ float d=texture2D(tDepth,u).r; return uClip.x*uClip.y/(uClip.y-d*(uClip.y-uClip.x)); }
+vec3 pos(vec2 u){ float z=dist(u); return vec3((u*2.-1.)*uTan*z,-z); }`;
+
+const BLUR = screen(`uniform sampler2D t; uniform vec2 d; uniform vec4 haze; void main(){ vec4 c=texture2D(t,vUv)*.1964; vec2 o1=d*1.4117,o2=d*3.2941,o3=d*5.1765;
+  c+=(texture2D(t,vUv+o1)+texture2D(t,vUv-o1))*.2969; c+=(texture2D(t,vUv+o2)+texture2D(t,vUv-o2))*.0945; c+=(texture2D(t,vUv+o3)+texture2D(t,vUv-o3))*.0104; float l=dot(c.rgb,vec3(.3,.6,.1)); c.rgb=mix(mix(c.rgb,vec3(l),haze.a*.3),haze.rgb,haze.a); gl_FragColor=c; }`,
+  { t: { value: null }, d: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector4() } });
+
+const depthU = { tDepth: { value: null as THREE.Texture | null }, uClip: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() } };
+/** Darkens creases and the places where things touch. */
+const AO = screen(`${DEPTH} uniform vec2 uPx; uniform float uR; void main(){
+  vec3 p=pos(vUv); if(-p.z>uClip.y*.9){ gl_FragColor=vec4(1.); return; }
+  vec3 a=pos(vUv+vec2(uPx.x,0.))-p, b=p-pos(vUv-vec2(uPx.x,0.)), c=pos(vUv+vec2(0.,uPx.y))-p, d=p-pos(vUv-vec2(0.,uPx.y));
+  vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b, abs(c.z)<abs(d.z)?c:d));
+  float rot=6.2832*fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))), s=0.; vec2 k=uR/(-p.z)/uTan*.5;
+  for(int i=0;i<14;i++){ float r=(float(i)+.5)/14., g=rot+float(i)*2.39996; vec3 v=pos(vUv+vec2(cos(g),sin(g))*r*k)-p; float q=dot(v,v); s+=max(0.,dot(v,n)-.02)*max(0.,1.-q/(uR*uR))/(q+.03); }
+  gl_FragColor=vec4(clamp(1.-s*uR*.135,0.,1.)); }`, { ...depthU, uPx: { value: new THREE.Vector2() }, uR: { value: 1.25 } });
+const AO_BLUR = screen(`${DEPTH} uniform sampler2D t; uniform vec2 d; void main(){ float z=dist(vUv), s=0., w=0.; for(int i=-3;i<=3;i++){ vec2 u=vUv+d*float(i); float k=exp(-float(i*i)*.16)*max(.0001,1.-abs(dist(u)-z)*1.4); s+=texture2D(t,u).r*k; w+=k; } gl_FragColor=vec4(s/w); }`,
+  { ...depthU, t: { value: null }, d: { value: new THREE.Vector2() } });
+const COC = 'uniform vec4 uFocus; float coc(float z){ return max(smoothstep(uFocus.y,uFocus.z,z), uFocus.x>0. ? 1.-smoothstep(uFocus.x*.55,uFocus.x,z) : 0.); }';
+/** Lens blur for whatever is far from the play plane, without smearing what is in focus. */
+const LENS = screen(`${DEPTH} ${COC} uniform sampler2D t; uniform vec2 d; void main(){ vec3 s=vec3(0.); float w=0.; for(int i=-6;i<=6;i++){ vec2 u=vUv+d*float(i); float k=exp(-float(i*i)*.045)*(coc(dist(u))+.002); s+=min(texture2D(t,u).rgb,vec3(6.))*k; w+=k; } gl_FragColor=vec4(s/w,1.); }`,
+  { ...depthU, t: { value: null }, d: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector4() } });
+const MIX = screen(`${DEPTH} ${COC} uniform sampler2D t, tAo, tSoft, tBack; uniform vec4 uFog; uniform vec3 uAoTint; uniform float uBack; uniform vec2 uPx; void main(){
+  vec3 c=texture2D(t,vUv).rgb; float z=dist(vUv), sky=0., blurK=0., f=0.;
+  for(int i=0;i<4;i++){ float q=dist(vUv+uPx*vec2(i<2?-.75:.75,(i==0||i==2)?-.75:.75)), s=step(uClip.y*.9,q); sky+=s*.25; blurK+=coc(q)*(1.-s)*.25; f+=(1.-exp(-max(0.,q-uFocus.y)*uFog.a))*(1.-s)*.25; }
+  float ao=mix(texture2D(tAo,vUv).r,1.,sky); vec3 lit=clamp(c*.6,0.,.7); c*=mix(mix(uAoTint,vec3(1.),lit),vec3(1.),ao);
+  c=mix(c,texture2D(tSoft,vUv).rgb,blurK);
+  vec3 fog=mix(uFog.rgb,texture2D(tBack,vUv).rgb*1.08,uBack); gl_FragColor=vec4(mix(c,fog,f*.93),1.); }`,
+  { ...depthU, t: { value: null }, tAo: { value: null }, tSoft: { value: null }, tBack: { value: null }, uFocus: LENS.uniforms.uFocus, uFog: { value: new THREE.Vector4() }, uAoTint: { value: new THREE.Color(0.2, 0.05, 0.09) }, uBack: { value: 1 }, uPx: { value: new THREE.Vector2() } });
+const FINAL = screen(`uniform sampler2D t; uniform float uV, uT, uSat; uniform vec3 uShade, uGlow; uniform vec2 uPx; void main(){
+  vec2 q=vUv-.5; float r2=dot(q,q); vec2 ca=q*r2*.0045;
+  vec3 c=vec3(texture2D(t,vUv+ca).r,texture2D(t,vUv).g,texture2D(t,vUv-ca).b);
+  vec3 near=(texture2D(t,vUv+vec2(uPx.x,0.)).rgb+texture2D(t,vUv-vec2(uPx.x,0.)).rgb+texture2D(t,vUv+vec2(0.,uPx.y)).rgb+texture2D(t,vUv-vec2(0.,uPx.y)).rgb)*.25; c=max(vec3(0.),c+clamp(c-near,-.12,.12)*.45);
+  c*=mix(vec3(1.),vec3(.16,.09,.14),uV*smoothstep(.12,.62,dot(q*vec2(1.,1.06),q*vec2(1.,1.06))));
+  float l=dot(c,vec3(.25,.65,.1)); c=mix(vec3(l),c,uSat); c*=mix(uShade,uGlow,smoothstep(.02,.55,l)); c=pow(max(c,0.)*5.,vec3(1.1))/5.*.98;
+  gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.rgb+=(fract(52.9829*fract(dot(gl_FragCoord.xy+fract(uT)*61.,vec2(.06711,.00584))))-.5)*.014; }`,
+  { t: { value: null }, uV: { value: 1 }, uT: { value: 0 }, uSat: { value: 1.12 }, uShade: { value: new THREE.Color(1, 1, 1) }, uGlow: { value: new THREE.Color(1, 1, 1) }, uPx: { value: new THREE.Vector2() } }, { toneMapped: true });
+
+export interface Shot {
+  behind?: { scene: THREE.Scene; cam: THREE.Camera; blur: number; haze: THREE.Color; amount?: number };
+  /** Distances from the camera: near blur starts, far blur starts, far blur is full. */
+  focus?: [number, number, number]; lens?: number;
+  fog?: THREE.Color; fogAmount?: number; vignette?: number; shade?: THREE.Color; glow?: THREE.Color; sat?: number; bloom?: number; ao?: number;
+}
+export const QUALITY = ['Fast', 'Balanced', 'Full'] as const;
+const WHITE = new THREE.Color(1, 1, 1);
 
 export class Engine {
-  r: THREE.WebGLRenderer; private composer: EffectComposer; private pass: RenderPass; private bloom: UnrealBloomPass; private grade: ShaderPass;
-  private back: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget]; private quad = new FullScreenQuad(BLUR);
-  env: THREE.Texture; w = 1; h = 1;
+  r: THREE.WebGLRenderer; private bloom: UnrealBloomPass; private quad = new FullScreenQuad(BLUR); private cv = new THREE.Vector2();
+  private main: THREE.WebGLRenderTarget; private comp: THREE.WebGLRenderTarget; private half: THREE.WebGLRenderTarget[]; private back: THREE.WebGLRenderTarget[];
+  env: THREE.Texture; w = 1; h = 1; /** Smoothed frames per second. */ fps = 60;
 
   constructor(canvas: HTMLCanvasElement) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.info.autoReset = false;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     this.env = this.makeEnv();
-    const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
-    this.composer = new EffectComposer(r, target);
-    this.pass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.55, 1.0);
-    this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uV: { value: 1 } }, vertexShader: VS,
-      fragmentShader: `varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uV; void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb; vec2 q=(vUv-.5)*vec2(1.05,.95);
-        c*=1.-.8*uV*smoothstep(.14,.66,dot(q,q))*vec3(.62,.8,.7); float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,1.03); gl_FragColor=vec4(c,1.); }`,
-    });
-    for (const p of [this.pass, this.bloom, this.grade, new OutputPass()]) this.composer.addPass(p);
-    const t = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-    this.back = [t(), t()];
+    const t = (o: THREE.RenderTargetOptions = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
+    this.main = t({ samples: 4, depthBuffer: true, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }); this.comp = t(); depthU.tDepth.value = this.main.depthTexture;
+    this.half = [t({ type: THREE.UnsignedByteType }), t({ type: THREE.UnsignedByteType }), t(), t()]; this.back = [t({ depthBuffer: true }), t()];
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.6, 1.0);
   }
 
   /** A soft-box studio in mouth colours, baked once for reflections. */
@@ -43,44 +78,53 @@ export class Engine {
     const s = new THREE.Scene();
     s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec3 p; void main(){ vec3 c=mix(vec3(.30,.05,.09),vec3(.95,.52,.50),smoothstep(-.7,.7,p.y)); c+=vec3(.5,.42,.4)*smoothstep(.2,1.,p.z)*.7; gl_FragColor=vec4(c,1.); }',
+      fragmentShader: 'varying vec3 p; void main(){ vec3 c=mix(vec3(.20,.03,.07),vec3(.80,.46,.46),smoothstep(-.7,.8,p.y)); c+=vec3(.5,.42,.4)*smoothstep(.2,1.,p.z)*.45; gl_FragColor=vec4(c,1.); }',
     })));
     const box = (x: number, y: number, z: number, w: number, h: number, v: number, c = 0xffffff) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(v), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-    box(-7, 9, 9, 7, 5, 9); box(9, 6, 7, 2.5, 8, 5, 0xfff0e0); box(0, 13, -3, 12, 3, 4, 0xffd8d0); box(-12, 0, -4, 3, 9, 1.6, 0x9fd8ff);
-    const g = new THREE.PMREMGenerator(this.r), t = g.fromScene(s, 0.02).texture; g.dispose(); return t;
+    box(-7, 9, 9, 6, 4, 14); box(9, 6, 7, 1.6, 8, 8, 0xfff0e0); box(0, 13, -3, 12, 2, 6, 0xffd8d0); box(-12, 0, -4, 2, 9, 3, 0x9fd8ff); box(13, 2, -6, 2, 9, 3, 0xffb0c8); for (let i = 0; i < 5; i++) box(-3 + i * 1.7, 12, 5, 0.7, 2.2, 9);
+    const g = new THREE.PMREMGenerator(this.r), t = g.fromScene(s, 0.012).texture; g.dispose(); return t;
   }
 
-  private full = [1, 1]; private slow = 0; quality = 1;
-  /** Drops resolution a step if frames stay slow, so weaker machines still play smoothly. */
+  private full = [1, 1]; private slow = 0; private scale = 1;
+  /** 0 is fastest, 2 is everything on. Drops by itself if frames stay slow. */
+  level = 2; /** Set when the player picked the level, so it stays put. */ fixed = false;
   pace(dt: number) {
-    this.slow = Math.max(0, this.slow + (dt > 0.021 ? 1 : -0.5)); if (this.slow < 90 || this.quality <= 0.5) return;
-    this.slow = 0; this.quality -= 0.25; this.resize(this.full[0], this.full[1]);
+    if (dt > 0 && dt < 0.5) this.fps += (1 / dt - this.fps) * 0.04;
+    if (this.fixed) return;
+    this.slow = Math.max(0, this.slow + (dt > 0.021 ? 1 : -0.5)); if (this.slow < 90) return; this.slow = 0;
+    if (this.level > 0) this.setLevel(this.level - 1); else if (this.scale > 0.5) { this.scale -= 0.25; this.resize(this.full[0], this.full[1]); }
   }
+  setLevel(n: number) { this.level = n; this.scale = 1; this.slow = 0; this.resize(this.full[0], this.full[1]); }
   resize(fw: number, fh: number) {
-    this.full = [fw, fh]; const k = this.quality * Math.min(1, 2560 / fw), w = Math.round(fw * k), h = Math.round(fh * k); this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.composer.setPixelRatio(1); this.composer.setSize(w, h);
-    this.bloom.setSize(w / 2, h / 2);
-    for (const t of this.back) t.setSize(Math.round(w / 2), Math.round(h / 2));
+    this.full = [fw, fh]; const k = this.scale * Math.min(1, [1280, 1920, 2560][this.level] / fw), w = Math.round(fw * k), h = Math.round(fh * k); this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false);
+    const samples = this.level ? 4 : 2; if (this.main.samples !== samples) { this.main.dispose(); this.main.samples = samples; } this.main.setSize(w, h); this.comp.setSize(w, h); const w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2);
+    for (const t of [...this.half, ...this.back]) t.setSize(w2, h2); this.bloom.setSize(w2, h2);
   }
+  private pass(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.quad.render(this.r); }
 
-  /** Draws `behind` out of focus, then `scene` in focus over it. */
-  render(scene: THREE.Scene, cam: THREE.Camera, behind?: { scene: THREE.Scene; cam: THREE.Camera; blur: number; haze: THREE.Color }, vignette = 1) {
-    const r = this.r;
-    if (behind) {
-      const tm = r.toneMapping, [a, b] = this.back; r.toneMapping = THREE.NoToneMapping;
-      const sh = r.shadowMap.autoUpdate; r.setRenderTarget(a); r.clear(); r.render(behind.scene, behind.cam); r.shadowMap.autoUpdate = sh;
-      for (const k of [1, 1.9]) for (const [src, dst, dx, dy] of [[a, b, 1, 0], [b, a, 0, 1]] as const) {
-        BLUR.uniforms.t.value = src.texture; BLUR.uniforms.d.value.set(dx * behind.blur * k / src.width, dy * behind.blur * k / src.height);
-        const h = behind.haze; BLUR.uniforms.haze.value.set(h.r, h.g, h.b, k > 1 && dy ? 0.36 : 0);
-        r.setRenderTarget(dst); this.quad.render(r);
+  /** Draws the far backdrop out of focus, then `scene` in front of it, then the lens and film work. */
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, o: Shot = {}, t = 0) {
+    const r = this.r, { main, comp, half, back } = this, w2 = half[0].width, h2 = half[0].height; r.info.reset();
+    if (o.behind) {
+      const b = o.behind; r.setRenderTarget(back[0]); r.clear(); r.render(b.scene, b.cam);
+      for (const k of [1, 1.9]) for (const [src, dst, dx, dy] of [[back[0], back[1], 1, 0], [back[1], back[0], 0, 1]] as const) {
+        BLUR.uniforms.t.value = src.texture; BLUR.uniforms.d.value.set(dx * b.blur * k / w2, dy * b.blur * k / h2); BLUR.uniforms.haze.value.set(b.haze.r, b.haze.g, b.haze.b, k > 1 && dy ? b.amount ?? 0.3 : 0); this.pass(BLUR, dst);
       }
-      r.setRenderTarget(null); r.toneMapping = tm; scene.background = a.texture;
+      scene.background = back[0].texture;
     }
-    this.pass.scene = scene; this.pass.camera = cam as THREE.PerspectiveCamera; this.grade.uniforms.uV.value = vignette;
-    this.composer.render();
+    r.setRenderTarget(main); r.clear(); r.render(scene, cam);
+    const tan = Math.tan(cam.fov * Math.PI / 360); depthU.uClip.value.set(cam.near, cam.far); depthU.uTan.value.set(tan * cam.aspect, tan);
+    AO.uniforms.uPx.value.set(1 / this.w, 1 / this.h); AO.uniforms.uR.value = o.ao ?? 1.25; this.pass(AO, half[0]);
+    for (const [src, dst, x, y] of [[half[0], half[1], 1, 0], [half[1], half[0], 0, 1]] as const) { AO_BLUR.uniforms.t.value = src.texture; AO_BLUR.uniforms.d.value.set(x / w2, y / h2); this.pass(AO_BLUR, dst); }
+    const f = o.focus ?? [0, 1e3, 1e4]; LENS.uniforms.uFocus.value.set(f[0], f[1], f[2], 0); const s = (o.lens ?? 1) * this.h / 1000;
+    LENS.uniforms.t.value = main.texture; LENS.uniforms.d.value.set(s / w2, s * 0.35 / h2); this.pass(LENS, half[2]); LENS.uniforms.t.value = half[2].texture; LENS.uniforms.d.value.set(-s * 0.35 / w2, s / h2); this.pass(LENS, half[3]);
+    const m = MIX.uniforms, g = o.fog ?? WHITE; m.t.value = main.texture; m.tAo.value = half[0].texture; m.tSoft.value = half[3].texture; m.tBack.value = back[0].texture; m.uBack.value = o.behind ? 0.8 : 0; m.uPx.value.set(1 / this.w, 1 / this.h); m.uFog.value.set(g.r, g.g, g.b, o.fogAmount ?? 0); this.pass(MIX, comp);
+    this.bloom.strength = o.bloom ?? 0.22; this.bloom.render(r, comp, comp, 0, false);
+    const q = FINAL.uniforms; q.t.value = comp.texture; q.uV.value = o.vignette ?? 1; q.uT.value = t; q.uSat.value = o.sat ?? 1.12; q.uShade.value.copy(o.shade ?? WHITE); q.uGlow.value.copy(o.glow ?? WHITE); q.uPx.value.set(1 / this.w, 1 / this.h); this.pass(FINAL, null);
   }
 }
 
 /** Frees GPU memory held by a scene that won't be drawn again. */
 export function dispose(root: THREE.Object3D) {
-  root.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); (o as THREE.Light & { shadow?: THREE.LightShadow }).shadow?.dispose?.(); for (const k of [m.material].flat()) k?.dispose?.(); });
+  root.traverse(o => { const m = o as THREE.Mesh; if (!m.geometry?.userData.keep) m.geometry?.dispose(); (o as THREE.Light & { shadow?: THREE.LightShadow }).shadow?.dispose?.(); for (const k of [m.material].flat()) k?.dispose?.(); });
 }

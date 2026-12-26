@@ -89,7 +89,7 @@ function lips() {
   const m = dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.35, side: THREE.DoubleSide }), {
     vHead: 'attribute vec2 aL; varying vec2 vL;', vert: 'vL=aL;', fHead: 'varying vec2 vL;',
     color: `float k=smoothstep(.50,.585,vL.y+(vn(vec3(vL.x*30.,1.,2.))-.5)*.02); vec3 lip=mix(vec3(.52,.09,.12),vec3(.70,.22,.22),fbm(vec3(vL.x*9.,vL.y*3.,1.))); lip*=.92+.12*vn(vec3(vL.x*30.,vL.y*3.,0.)); vec3 skin=mix(vec3(.60,.36,.27),vec3(.73,.47,.37),fbm(vWp*.5)); skin=mix(skin,vec3(.66,.24,.19),.45*exp(-pow((vL.y-.6)*9.,2.))); diffuseColor.rgb=mix(lip,skin,k);`,
-    rough: 'roughnessFactor=mix(.34,.68,smoothstep(.5,.6,vL.y));', bump: 'mix(vn(vec3(vL.x*30.,vL.y*4.,0.))*.018+fbm(vec3(vL.x*9.,vL.y*5.,2.))*.06, vn(vWp*26.)*.006+vn(vWp*11.)*.006, smoothstep(.5,.58,vL.y))',
+    rough: 'roughnessFactor=mix(.34,.68,smoothstep(.5,.6,vL.y));', bumpVec: 'vL', bump: 'mix(vn(vec3(vL.x*30.,vL.y*4.,0.))*.018+fbm(vec3(vL.x*9.,vL.y*5.,2.))*.06, vn(vWp*26.)*.006+vn(vWp*11.)*.006, smoothstep(.5,.58,vL.y))',
     glow: 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.45,.13,.10)*(.14+.4*pow(1.-ndv,3.));',
   }); const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o;
 }
@@ -105,8 +105,8 @@ export class Mouth {
     const arch = new THREE.SplineCurve(([[7.6, 1.2], [6.6, 2.6], [5.2, 3.7], [4.0, 4.4], [3.25, 4.8], [2.95, 5.15], [3.05, 5.6], [3.6, 6.2]] as const).map(p => new THREE.Vector2(...p))).getPoints(50), palate = new THREE.Mesh(new THREE.LatheGeometry(arch, 110), flesh(0xc85a62, { rough: 0.55, bump: 'fbm(vWp*1.5)*.16+vn(vWp*7.)*.012' }));
     (palate.material as THREE.Material).side = THREE.DoubleSide; palate.rotation.x = -Math.PI / 2; palate.position.y = -0.7; palate.scale.set(1.05, 1, 0.84); palate.receiveShadow = true; s.add(palate);
     if (withLips) { this.lipsMesh = lips(); s.add(this.lipsMesh); }
-    this.key = new THREE.DirectionalLight(0xfff1e2, 1.9); this.key.position.set(-6, 9, 15); this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); Object.assign(this.key.shadow.camera, { left: -10, right: 10, top: 9, bottom: -9, near: 1, far: 40 }); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.035; this.key.shadow.radius = 5;
-    this.hemi = new THREE.HemisphereLight(0xffd9d2, 0x7a1f38, 0.35); this.rim = new THREE.DirectionalLight(0xffb0c0, 0.5); this.rim.position.set(9, 3, 6); this.inner = new THREE.PointLight(0xff5a5a, 9, 14, 1.6); this.inner.position.set(0, 0.4, 0.4); s.add(this.key, this.hemi, this.rim, this.inner);
+    this.key = new THREE.DirectionalLight(0xfff1e2, withLips ? 2.7 : 1.9); this.key.position.set(-6, 9, 15); this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); Object.assign(this.key.shadow.camera, { left: -10, right: 10, top: 9, bottom: -9, near: 1, far: 40 }); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.035; this.key.shadow.radius = 5;
+    this.hemi = new THREE.HemisphereLight(0xffd9d2, 0x7a1f38, 0.24); this.rim = new THREE.DirectionalLight(withLips ? 0x9fc4ff : 0xffb0c0, withLips ? 1.3 : 0.5); this.rim.position.set(11, 2, 3); this.inner = new THREE.PointLight(0xff5a5a, 9, 14, 1.6); this.inner.position.set(0, 0.4, 0.4); s.add(this.key, this.hemi, this.rim, this.inner);
   }
   mood(c: [number, number, number, number, number]) { this.key.color.set(c[0]); this.hemi.color.set(c[1]); this.hemi.groundColor.set(c[2]); this.inner.color.set(c[3]); this.key.intensity = c[4]; this.scene.environmentIntensity = Math.min(0.34, c[4] * 0.2); }
   update(t: number) { this.uv.rotation.z = Math.sin(t * 1.2) * 0.07; this.tng.scale.y = 0.95 + Math.sin(t * 0.9) * 0.02; }
