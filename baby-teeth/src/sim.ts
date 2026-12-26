@@ -111,7 +111,7 @@ export function step(L: Level, S: SimState, c: Controls, ev: Ev[]) {
     // --- Horizontal intent
     const want = p.lock > 0 ? 0 : c.x, coat = p.grounded ? coatUnder(L, S) : 0, sticky = coat > 0 && coat !== FROST;
     let wind = 0, lift = 0;
-    for (const g of L.gusts) if (p.x > g.x && p.x < g.x + g.w && p.y > g.y && p.y - HEIGHT < g.y + g.h) { const k = gustPower(g, S.t); wind += g.fx * k; if (g.fy && k > 0.5) lift = g.fy; }
+    for (const g of L.gusts) if (p.x > g.x && p.x < g.x + g.w && p.y > g.y && p.y - HEIGHT < g.y + g.h) { const k = gustPower(g, S.t); wind += g.fx * k; if (g.fy && k > 0.5) { lift = g.fy; for (let x = g.x + T / 4; x < g.x + g.w; x += T / 2) polish(L, S, ev, 0, x, g.y + g.h); } }   // stepping into a jet rinses the enamel it stands on
     if (p.dashT > 0) {
       p.dashT -= dt; p.vx = p.face * DASH; p.vy = 0;
       if (p.dashT <= 0) p.vx = p.face * RUN;

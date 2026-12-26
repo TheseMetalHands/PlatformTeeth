@@ -50,7 +50,7 @@ function field(L: Level, gx: number, gy: number) {
 interface Node { S: SimState; f: number; from: Node | null; m: number; g: number; }
 export interface Result { ok: boolean; S: SimState; moves: number[]; best: { x: number; y: number }; nodes: number; }
 
-export function search(L: Level, S0: SimState, gx: number, gy: number, done: (S: SimState) => boolean, limit = 400000): Result {
+export function search(L: Level, S0: SimState, gx: number, gy: number, done: (S: SimState) => boolean, limit = 400000, plain = false): Result {
   const d = field(L, gx, gy);
   const h = (S: SimState) => {
     const x = S.p.x / T, y = (S.p.y - 10) / T;
@@ -75,6 +75,7 @@ export function search(L: Level, S0: SimState, gx: number, gy: number, done: (S:
     }
     const n = buckets[bi].pop()!;
     for (let m = 0; m < MOVES.length; m++) {
+      if (plain && (MOVES[m][2] || MOVES[m][3])) continue;   // walking and jumping only
       const S = clone(n.S), hp = S.p.hp, ev: Ev[] = [];
       if (!play(L, S, m, ev, hp)) continue;
       nodes++;

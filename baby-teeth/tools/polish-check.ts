@@ -15,5 +15,11 @@ for (let i = 0; i < reached.length; i++) {
   function d(c: number) { const q = c < 0 ? L.start : L.checkpoints[c]; return Math.hypot(q.x - x, q.y - y); }
   if (!near.some(c => search(L, from(c), x, y, () => !!reached[i], 60000).ok)) left.push(i);
 }
+// A lucky dash through a jet doesn't count: enamel under a fountain must come clean by walking into it.
+for (const g of L.gusts) if (g.fy) for (let x = Math.floor(g.x / T); x < (g.x + g.w) / T; x++) {
+  const i = Math.round((g.y + g.h) / T) * L.w + x; if (!L.polishable[i] || left.includes(i)) continue;
+  const S = newState(L); S.p.x = g.x - T * 0.6; S.p.y = g.y + g.h; S.chaseDone = true; S.bossHp = 0;
+  if (!search(L, S, g.x + g.w / 2, g.y + g.h, s => !!s.clean[i], 6000, true).ok) left.push(i);
+}
 console.log(`${L.name}: ${L.polishTotal - left.length}/${L.polishTotal} tiles can be polished${left.length ? '. Out of reach: ' + left.map(i => `${i % L.w},${Math.floor(i / L.w)}`).join(' ') : ''}`);
 process.exit(left.length ? 1 : 0);
