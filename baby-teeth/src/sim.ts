@@ -1,7 +1,7 @@
 // The game rules. `step` advances a SimState by one fixed tick and has no knowledge of
 // drawing or sound; it reports what happened through `events`.
 import {
-  ACID, BODY, CHILL, EMPTY, FROST, KING_CYCLE, Level, ONEWAY, QUEEN_CYCLE, SOLID, SPIKE, T, TARTAR, bossPos, bossShots, chaseY, enemyPos, gustPower, isSlope, moverPos, queenDrops, ropeEnd, slopeHeight, sourShot,
+  ACID, BODY, CHILL, EMPTY, FROST, GUM, KING_CYCLE, Level, ONEWAY, QUEEN_CYCLE, ROCK, SOLID, SPIKE, T, TARTAR, bossPos, bossShots, chaseY, enemyPos, gustPower, isPlug, isSlope, moverPos, queenDrops, ropeEnd, slopeHeight, sourShot,
 } from './level';
 
 export const DT = 1 / 120;
@@ -49,7 +49,7 @@ export interface SimState {
 
 export type Ev =
   | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'gate' | 'splatjump' | 'chase' | 'chaseend' | 'boss' | 'bosshit' | 'bossdie' | 'slam' | 'stuck' | 'doublejump' | 'glide' | 'shoot' | 'blobhit' | 'ping'; x: number; y: number; v?: number }
-  | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'clean' | 'break' | 'scrub'; x: number; y: number; i: number };
+  | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'clean' | 'break' | 'melt' | 'scrub'; x: number; y: number; i: number };
 
 const NEVER = -100;
 
@@ -74,9 +74,11 @@ export function newState(L: Level, moves = 0): SimState {
 }
 
 export const gateOpen = (S: SimState) => S.bossHp <= 0 && S.filled.every(Boolean);
-export const crumbleSolid = (S: SimState, i: number) => {
+/** How long a biscuit holds: less and less as the teeth get tougher. */
+export const crumbleHold = (L: Level) => CRUMBLE_HOLD - 0.14 * L.heat;
+export const crumbleSolid = (S: SimState, i: number, hold = CRUMBLE_HOLD) => {
   const a = S.t - S.crumbles[i];
-  return a < CRUMBLE_HOLD || a > CRUMBLE_BACK;
+  return a < hold || a > CRUMBLE_BACK;
 };
 export const bubbleReady = (S: SimState, i: number) => S.t - S.bubbles[i] > BUBBLE_BACK;
 
@@ -88,11 +90,12 @@ export function step(L: Level, S: SimState, c: Controls, ev: Ev[]) {
 
   const tile = (tx: number, ty: number): number => {
     if (tx < 0 || tx >= L.w) return SOLID;
-    if (ty < 0 || ty >= L.h) return EMPTY;
+    if (ty >= L.h) return EMPTY;
+    if (ty < 0) return L.tiles[tx] === SOLID ? SOLID : EMPTY;   // teeth that hang from above go on up
     const i = ty * L.w + tx, t = L.tiles[i];
-    return t === TARTAR && S.broken[L.breakGroup[i]] ? EMPTY : t;
+    return isPlug(t) && S.broken[L.breakGroup[i]] ? EMPTY : t;
   };
-  const blocks = (tx: number, ty: number) => { const t = tile(tx, ty); return t === SOLID || t === TARTAR; };
+  const blocks = (tx: number, ty: number) => { const t = tile(tx, ty); return t === SOLID || isPlug(t); };
 
   p.coyote -= dt; p.wallCoyote -= dt; p.lock -= dt; p.dashCd -= dt; p.rideCd -= dt; p.dropT -= dt; p.splatJumpT -= dt; p.shotCd -= dt;
   if (p.inv > 0) p.inv -= dt;
@@ -199,7 +202,8 @@ function blobs(L: Level, S: SimState, c: Controls, ev: Ev[], tile: (x: number, y
   S.blobs = S.blobs.map(b => ({ ...b, x: b.x + b.vx * DT, y: b.y + b.vy * DT, vy: b.vy + 420 * DT, age: b.age + DT })).filter(b => {
     if (b.age > 0.95) return false;
     const tx = Math.floor(b.x / T), ty = Math.floor(b.y / T), t = tile(tx, ty);
-    if (t === SOLID || t === TARTAR || (isSlope(t) && b.y > (ty + 1) * T - slopeHeight(t, b.x / T - tx))) { polish(L, S, ev, 1, b.x - b.vx * DT * 2, (isSlope(t) ? ty : Math.round(b.y / T)) * T); ev.push({ k: 'blobhit', x: b.x, y: b.y }); return false; }
+    if (t === GUM) { const g = L.breakGroup[ty * L.w + tx]; S.broken[g] = 1; ev.push({ k: 'melt', i: g, x: b.x, y: b.y }); return false; }
+    if (t === SOLID || isPlug(t) || (isSlope(t) && b.y > (ty + 1) * T - slopeHeight(t, b.x / T - tx))) { polish(L, S, ev, 1, b.x - b.vx * DT * 2, (isSlope(t) ? ty : Math.round(b.y / T)) * T); ev.push({ k: 'blobhit', x: b.x, y: b.y }); return false; }
     for (let i = 0; i < L.enemies.length; i++) {
       const e = L.enemies[i]; if (S.killed[i]) continue; const q = enemyPos(e, S.t), ey = e.kind === 'bug' ? q.y : q.y - 18; if (Math.abs(q.x - b.x) > 34 || Math.abs(ey - b.y) > 32) continue;
       if (e.kind === 'crust') ev.push({ k: 'ping', x: b.x, y: b.y }); else { S.killed[i] = 1; ev.push({ k: 'kill', i, x: q.x, y: ey }); } return false;
@@ -234,7 +238,7 @@ function hitBoss(L: Level, S: SimState, ev: Ev[]) {
 function boss(L: Level, S: SimState, c: Controls, ev: Ev[]) {
   const b = L.boss!, p = S.p; if (S.bossHp <= 0 || p.dead > 0) return;
   if (!S.bossOn) { if (p.x > b.x && p.x < b.x2 && p.y > b.y - T * 9 && p.y < b.y + T) { S.bossOn = true; S.bossInv = 0.6; ev.push({ k: 'boss', x: p.x, y: p.y }); } return; }
-  const was = bossNow(b, S), z = BODY[b.kind]; S.bossInv -= DT; S.bossT += DT * (1 + (b.hp - S.bossHp) * 0.18);
+  const was = bossNow(b, S), z = BODY[b.kind]; S.bossInv -= DT; S.bossT += DT * (1 + L.heat * 0.15 + (b.hp - S.bossHp) / b.hp * 0.5);
   const len = z ? z.cycle : b.kind === 'king' ? KING_CYCLE : QUEEN_CYCLE; if (S.bossT >= len) { S.bossT -= len; S.bossN++; }
   if (b.kind === 'chill' && S.bossT < CHILL.hover) S.bossX = Math.max(b.x + 60, Math.min(b.x2 - 60, S.bossX + Math.max(-300 * DT, Math.min(300 * DT, p.x - S.bossX))));
   const q = bossNow(b, S), my = p.y - HEIGHT / 2; if (was.air && !q.air) ev.push({ k: 'slam', x: b.kind === 'bull' ? q.x + q.dir * 60 : q.x, y: q.y });
@@ -268,7 +272,7 @@ function standingOnLedge(L: Level, S: SimState, tile: (x: number, y: number) => 
   let any = p.mover >= 0;
   for (const dx of [-HALF_W + 2, 0, HALF_W - 2]) {
     const t = tile(Math.floor((p.x + dx) / T), ty);
-    if (t === SOLID || t === TARTAR || isSlope(t)) return false;
+    if (t === SOLID || isPlug(t) || isSlope(t)) return false;
     if (t === ONEWAY) any = true;
   }
   return any;
@@ -369,7 +373,7 @@ function findFloor(L: Level, S: SimState, tile: (x: number, y: number) => number
     for (let r = r0; r <= r1; r++) {
       const t = tile(tx, r), y = r * T;
       if (y < top || y > bottom) continue;
-      if (t === SOLID || t === TARTAR) {
+      if (t === SOLID || isPlug(t)) {
         if (!isSlope(tile(tx, r - 1))) offer(y);
         break;
       }
@@ -385,7 +389,7 @@ function findFloor(L: Level, S: SimState, tile: (x: number, y: number) => number
     }
     for (let i = 0; i < L.crumbles.length; i++) {
       const k = L.crumbles[i];
-      if (p.x + HALF_W - 2 < k.x || p.x - HALF_W + 2 > k.x + k.w || !crumbleSolid(S, i)) continue;
+      if (p.x + HALF_W - 2 < k.x || p.x - HALF_W + 2 > k.x + k.w || !crumbleSolid(S, i, crumbleHold(L))) continue;
       if (prev <= k.y + 1 && k.y >= top && k.y <= bottom) offer(k.y, false, -1, i);
     }
   }
@@ -420,7 +424,8 @@ function splatLand(L: Level, S: SimState, ev: Ev[], tile: (x: number, y: number)
   const ty = Math.floor((p.y + 2) / T);
   for (const dx of [-HALF_W, 0, HALF_W]) {
     const tx = Math.floor((p.x + dx) / T);
-    if (tile(tx, ty) === TARTAR) {
+    if (tile(tx, ty) === ROCK && !(S.moves & WAVE)) ev.push({ k: 'ping', x: p.x, y: p.y });
+    if (tile(tx, ty) === TARTAR || (tile(tx, ty) === ROCK && S.moves & WAVE)) {
       const g = L.breakGroup[ty * L.w + tx];
       if (!S.broken[g]) { S.broken[g] = 1; p.grounded = false; ev.push({ k: 'break', i: g, x: p.x, y: p.y }); }
     }

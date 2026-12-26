@@ -1,11 +1,11 @@
 // Enemies, hazards and furniture as 3D models. Each view object mirrors one sim entity.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ACID, Enemy, Level, ONEWAY, SPIKE, T, TARTAR, enemyPos, moverPos, ropeEnd, sourShot } from '../level';
-import { BUBBLE_BACK, CRUMBLE_BACK, CRUMBLE_HOLD, SimState, bubbleReady, crumbleSolid, gateOpen } from '../sim';
+import { ACID, Enemy, GUM, Level, ONEWAY, SPIKE, T, TARTAR, enemyPos, isPlug, moverPos, ropeEnd, sourShot } from '../level';
+import { BUBBLE_BACK, CRUMBLE_BACK, crumbleHold, SimState, bubbleReady, crumbleSolid, gateOpen } from '../sim';
 import { figurine } from './hero3';
 import { Extras } from './extras';
-import { NOISE, noise, biscuit, candyGlass, cotton, dress, eyeGlow, film, gloss, gold, ink, slime, sugar, tartarRock, wood } from './materials';
+import { NOISE, noise, biscuit, candyGlass, cotton, dress, eyeGlow, film, gloss, gold, ink, slime, sugar, tartarRock, wood, chewed, hardRock } from './materials';
 
 export const ball = new THREE.SphereGeometry(1, 28, 20), U = 1 / T;
 type V3 = [number, number, number];
@@ -14,7 +14,7 @@ export const h1 = (n: number) => { const s = Math.sin(n * 91.7 + 4.1) * 43758.5;
 
 /** Shared materials for one level. */
 export function kit() {
-  return { ink: ink(), white: gloss(0xffffff, 0.25), wood: wood(), biscuit: biscuit(), cotton: cotton(), tartar: tartarRock(), gold: gold(), teal: gloss(0x12b5aa), coral: gloss(0xff5a55), blue: gloss(0x2aa9e8), pinkGlass: candyGlass(0xff6fae), floss: gloss(0xe9fffb, 0.35, { emissive: 0x9fe8de, emissiveIntensity: 0.18 }),
+  return { ink: ink(), white: gloss(0xffffff, 0.25), wood: wood(), biscuit: biscuit(), cotton: cotton(), tartar: tartarRock(), gum: chewed(), rock: hardRock(), gold: gold(), teal: gloss(0x12b5aa), coral: gloss(0xff5a55), blue: gloss(0x2aa9e8), pinkGlass: candyGlass(0xff6fae), floss: gloss(0xe9fffb, 0.35, { emissive: 0x9fe8de, emissiveIntensity: 0.18 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0xdff6ff, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.32, side: THREE.DoubleSide }), water: gloss(0x35b8ea, 0.1, { transparent: true, opacity: 0.8, emissive: 0x0a4a70, emissiveIntensity: 0.4 }), grey: gloss(0x9a8a94, 0.6) };
 }
 export type Kit = ReturnType<typeof kit>;
@@ -108,11 +108,18 @@ export function goldBrush(k: Kit) {
   const g = new THREE.Group(); g.add(mesh(new THREE.CapsuleGeometry(0.13, 1.75, 10, 24), k.gold, [0, 1.05, 0], [1, 1, 0.8]), mesh(new RoundedBoxGeometry(0.2, 0.86, 0.36, 5, 0.09), k.gold, [0.08, 1.72, 0]));
   const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.05, 0.3, 8), k.white, 8 * 3), m = new THREE.Matrix4(); let c = 0; for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) { m.makeRotationZ(Math.PI / 2).setPosition(0.3, 1.37 + i * 0.1, -0.11 + j * 0.11); im.setMatrixAt(c++, m); } im.castShadow = true; g.add(im); return g;
 }
+/** A dentist's gold crown: a hollow molar cap in polished gold. */
+export function goldCrown(k: Kit) {
+  const g = new THREE.Group(), n = 72, m = 26, geo = new THREE.CylinderGeometry(1, 1, 1, n, m), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), q = Math.hypot(p.getX(i), p.getZ(i)), top = y > 0.499, lobe = 0.36 + 0.035 * Math.cos(a * 4), waist = 1 - 0.16 * Math.max(0, 0.1 - y) ** 1.2 * 2, cusp = top ? 0.1 * Math.cos(a * 4) * q * q - 0.09 * (1 - q) : 0; p.setXYZ(i, Math.cos(a) * q * lobe * waist * (top && q > 0.9 ? 0.93 : 1), y * 0.56 + cusp + (y < -0.49 ? 0.05 * Math.cos(a * 2) : 0), Math.sin(a) * q * lobe * waist * (top && q > 0.9 ? 0.93 : 1)); }
+  geo.computeVertexNormals(); g.add(mesh(geo, k.gold)); return g;
+}
 export function pasteTube(k: Kit) {
   const g = new THREE.Group(), geo = new THREE.CylinderGeometry(0.2, 0.2, 0.52, 28, 8), p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), f = Math.max(0, y + 0.16) / 0.42; p.setZ(i, p.getZ(i) * (1 - f * 0.92)); p.setX(i, p.getX(i) * (1 + f * 0.28)); } geo.computeVertexNormals();
   g.add(mesh(geo, dress(gloss(0xffffff, 0.25), { color: 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.01,.60,.56),step(abs(vOp.y+.02+vOp.x*.35),.07)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.09,.11),step(abs(vOp.y+.13+vOp.x*.35),.025));', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*.12;' })), mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.14, 20), k.coral, [0, -0.34, 0]), mesh(new RoundedBoxGeometry(0.56, 0.07, 0.07, 3, 0.02), k.teal, [0, 0.27, 0])); return g;
 }
 
+function crownPrize(k: Kit, films: THREE.ShaderMaterial[]) { const o = new THREE.Group(), halo = film(0xffc83a); films.push(halo); const c = goldCrown(k); c.scale.setScalar(1.15); o.add(c, mesh(ball, halo, [0, 0, 0], 0.66, false)); return o; }
 export class Props3 {
   root = new THREE.Group(); private k = kit(); foes: Foe[]; private films: THREE.ShaderMaterial[] = [];
   private tartar: { g: number; o: THREE.Object3D }[] = []; private movers: THREE.Object3D[] = []; private crumbles: THREE.Object3D[] = []; private bubbles: THREE.Object3D[] = [];
@@ -126,7 +133,7 @@ export class Props3 {
     const cone = new THREE.ConeGeometry(0.17, 0.85, 7), spikes: THREE.Matrix4[] = [], q = new THREE.Quaternion();
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const t = tileAt(x, y);
-      if (t === TARTAR) { const o = mesh(rocks[(x + y) % 3], k.tartar, [x + 0.5, -y - 0.5, -0.6]); root.add(o); this.tartar.push({ g: L.breakGroup[y * L.w + x], o }); }
+      if (isPlug(t)) { const o = mesh(rocks[(x + y) % 3], t === TARTAR ? k.tartar : t === GUM ? k.gum : k.rock, [x + 0.5, -y - 0.5, -0.6]); root.add(o); this.tartar.push({ g: L.breakGroup[y * L.w + x], o }); }
       else if (t === SPIKE) for (let j = 0; j < 9; j++) { const s = 0.7 + h1(x * 9 + j) * 0.45; q.setFromEuler(new THREE.Euler((h1(j + x) - 0.5) * 0.35, 0, (h1(j * 3 + x) - 0.5) * 0.35)); spikes.push(new THREE.Matrix4().compose(new THREE.Vector3(x + (j % 3 + 0.5) / 3, -y - 1 + 0.4 * s, 0.6 - Math.floor(j / 3) * 0.7), q, new THREE.Vector3(1, s, 1))); }
       else if (t === ONEWAY && tileAt(x - 1, y) !== ONEWAY) { let n = 1; while (tileAt(x + n, y) === ONEWAY) n++; root.add(mesh(new RoundedBoxGeometry(n + 0.1, 0.24, 1.7, 6, 0.12), k.wood, [x + n / 2, -y - 0.12, -0.1])); }
       else if (t === ACID && tileAt(x, y - 1) !== ACID && tileAt(x - 1, y) !== ACID) { let n = 1, d = 1; while (tileAt(x + n, y) === ACID) n++; while (tileAt(x, y + d) === ACID) d++; const p = new SodaPool(x, n, d); this.pools.push({ p, y: -y - 0.25 }); root.add(p.root); }
@@ -140,7 +147,7 @@ export class Props3 {
     for (const z of L.zips) { const a = new THREE.Vector3(z.x1 * U, -z.y1 * U, 0), b = new THREE.Vector3(z.x2 * U, -z.y2 * U, 0); const build = (sag: number) => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, a.clone().add(b).multiplyScalar(0.5).setZ(0).add(new THREE.Vector3(0, -sag, 0)), b), 48, 0.045, 8); const m = mesh(build(0), k.floss); root.add(m); this.zips.push({ m, build, sag: 0 }); peg(a.x, a.y); peg(b.x, b.y); }
     for (const r of L.ropes) { const line = mesh(new THREE.CylinderGeometry(0.042, 0.042, r.len * U, 8), k.floss), ring = mesh(new THREE.TorusGeometry(0.25, 0.065, 14, 32), k.teal); root.add(line, ring); peg(r.x * U, -r.y * U); this.ropes.push({ line, ring }); }
     const mint = dress(gloss(0xffffff, 0.12), { color: 'float a=atan(vOp.z,vOp.x)+length(vOp.xz)*5.; float w=.12; diffuseColor.rgb=mix(vec3(.98,1.,.99),vec3(.0,.62,.42),smoothstep(-w,w,sin(a*3.)));', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.16+.3*pow(1.-ndv,2.));' }), mintG = new THREE.LatheGeometry([[0, -0.075], [0.15, -0.075], [0.205, -0.045], [0.22, 0], [0.205, 0.045], [0.15, 0.075], [0, 0.075]].map(p => new THREE.Vector2(...p as [number, number])), 28);
-    for (const p of L.pickups) { let o: THREE.Object3D; if (p.kind === 'mint') { o = new THREE.Group(); const m = mesh(mintG, mint); m.rotation.x = Math.PI / 2 - 0.25; o.add(m); } else if (p.kind === 'life') { o = new THREE.Group(); const f = figurine(), halo = film(0xffd76a); f.scale.setScalar(0.75); f.position.y = -0.42; this.films.push(halo); o.add(f, mesh(ball, halo, [0, 0, 0], 0.68, false)); } else o = p.kind === 'coin' ? fairyCoin3(k) : pasteTube(k); this.picks.push(o); root.add(o); }
+    for (const p of L.pickups) { let o: THREE.Object3D; if (p.kind === 'mint') { o = new THREE.Group(); const m = mesh(mintG, mint); m.rotation.x = Math.PI / 2 - 0.25; o.add(m); } else if (p.kind === 'life') { o = new THREE.Group(); const f = figurine(), halo = film(0xffd76a); f.scale.setScalar(0.75); f.position.y = -0.42; this.films.push(halo); o.add(f, mesh(ball, halo, [0, 0, 0], 0.68, false)); } else o = p.kind === 'coin' ? fairyCoin3(k) : p.kind === 'crown' ? crownPrize(k, this.films) : pasteTube(k); this.picks.push(o); root.add(o); }
     for (const c of L.checkpoints) {
       const g = new THREE.Group(); g.position.set(c.x * U, -c.y * U, -0.75); const water = mesh(new THREE.CylinderGeometry(0.31, 0.27, 0.4, 28), k.water, [0, 0.24, 0], 1, false);
       const cup = mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.72, 32, 1, true), k.glass, [0, 0.37, 0]); const rim = mesh(new THREE.TorusGeometry(0.36, 0.025, 8, 32), k.white, [0, 0.73, 0]); rim.rotation.x = Math.PI / 2; const pole = mesh(new THREE.CapsuleGeometry(0.045, 1.55, 6, 12), k.gold, [0.08, 0.9, 0]); pole.rotation.z = -0.1;
@@ -165,7 +172,7 @@ export class Props3 {
     const { L } = this, near = (x: number) => Math.abs(x - camX) < 24; this.films.forEach(f => { f.uniforms.uT.value = t; }); (this.rays.material as THREE.ShaderMaterial).uniforms.uT.value = t;
     this.foes.forEach((f, i) => f.update(S.t, !!S.killed[i], dt)); for (const x of this.tartar) x.o.visible = !S.broken[x.g];
     L.movers.forEach((m, i) => { const p = moverPos(m, S.t); this.movers[i].position.set(p.x * U, -p.y * U, 0); });
-    L.crumbles.forEach((c, i) => { const o = this.crumbles[i], a = S.t - S.crumbles[i], solid = crumbleSolid(S, i); let y = -c.y * U, s = 1; if (!solid) { y -= (a - CRUMBLE_HOLD) ** 2 * 20; if (a > CRUMBLE_BACK - 0.35) { y = -c.y * U; s = Math.max(0.01, 1 - (CRUMBLE_BACK - a) / 0.35); } } o.position.set(c.x * U + (a < CRUMBLE_HOLD ? Math.sin(t * 70) * 0.045 : 0), y, 0); o.rotation.z = solid || s < 1 ? 0 : (a - CRUMBLE_HOLD) * 0.5; o.scale.setScalar(s); });
+    L.crumbles.forEach((c, i) => { const o = this.crumbles[i], a = S.t - S.crumbles[i], hold = crumbleHold(L), solid = crumbleSolid(S, i, hold); let y = -c.y * U, s = 1; if (!solid) { y -= (a - hold) ** 2 * 20; if (a > CRUMBLE_BACK - 0.35) { y = -c.y * U; s = Math.max(0.01, 1 - (CRUMBLE_BACK - a) / 0.35); } } o.position.set(c.x * U + (a < hold ? Math.sin(t * 70) * 0.045 : 0), y, 0); o.rotation.z = solid || s < 1 ? 0 : (a - hold) * 0.5; o.scale.setScalar(s); });
     L.bubbles.forEach((b, i) => { const o = this.bubbles[i]; o.visible = bubbleReady(S, i); const k = Math.min(1, (S.t - S.bubbles[i] - BUBBLE_BACK) * 5); o.scale.setScalar(Math.max(0.01, k)); o.position.y = -b.y * U + Math.sin(t * 2 + b.x) * 0.08; });
     this.brushes.forEach((o, i) => { const k = Math.max(0, 1 - (t - (brushHit[i] ?? -9)) * 5); o.scale.y = 1 - 0.45 * k; });
     L.zips.forEach((_, i) => { const z = this.zips[i], sag = S.p.zip === i ? 0.45 : 0; if (Math.abs(sag - z.sag) > 0.02) { z.sag += (sag - z.sag) * Math.min(1, dt * 12); z.m.geometry.dispose(); z.m.geometry = z.build(z.sag); } });

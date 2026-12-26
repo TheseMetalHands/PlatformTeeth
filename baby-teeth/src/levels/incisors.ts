@@ -1,5 +1,6 @@
 // The other seven incisors: fast left-to-right runs, each built around one idea.
 import { LevelBuilder } from '../level';
+import { across, cocoon, gummed, rolls, under, vault, wide } from './gates';
 
 const open = (w: number, h = 21, y = 12) => { const b = new LevelBuilder(w, h), g = b.path(0, y); b.fill(0, 0, 2, y); b.startAt(5, y); return { b, g }; };
 /** A boss arena at the end of a level: a low wall on each side, and the golden brush beyond. */
@@ -32,6 +33,7 @@ export function floss() {
   line(b, 167, 4.7, 10, 0.8, 4); line(b, 179.5, 6.4, 9, 0.8, 3); line(b, 191, 8, 8, 1, 3); b.coin(190, 4.4); b.ledge(187, 13, 3); b.brush(190.6, 13, 2, 1050);
   g.gap(32).step(4).flat(12);                     // x 200..212, y 12
   b.goalAt(207, 12);
+  wide(b, 203, 12); wide(b, 121, 10); rolls(b, 107, 10); across(b, 12);
   return b.build({ id: 'floss', name: 'Floss Flyer', tooth: 'Lower central incisor', theme: 'incisor', blurb: 'Swoop from line to line across the gaps.', par: 60, spot: 15, mood: 'mint', tune: 'rush' });
 }
 
@@ -61,6 +63,7 @@ export function toffee() {
   b.gunk(155, 9, 160); b.gunk(162, 7, 165); b.checkpoint(168, 5); b.coin(163.5, 3.2);
   g.gap(6).step(6).flat(2).toffee(4).flat(4);
   b.crust(178, 11, 184); b.life(24, 2.9); arena(b, g, 'bull');
+  cocoon(b, 48, 5); wide(b, 169, 5); wide(b, 152, 9); rolls(b, 114, 10);
   return b.build({ id: 'toffee', name: 'Toffee Trouble', tooth: 'Lower central incisor', theme: 'incisor', blurb: 'Sticky toffee, and a very cross bull at the end of it.', par: 105, spot: 13, mood: 'candy' });
 }
 
@@ -89,6 +92,7 @@ export function gobstopper() {
   b.gobstopper(20, -4, 199, 238);
   g.gap(5).step(1).flat(5).step(-3).flat(4); b.crust(208, 10, 211); b.arc(201.6, 8, 5.6, 1.7); b.heart(214, 6);     // x 216, y 7
   g.step(3).flat(16); b.coin(210, 5); b.life(205, 3.8); b.goalAt(226, 10);
+  gummed(b, 222, 10, 6); wide(b, 218, 10); gummed(b, 14, 11); across(b, 12);
   return b.build({ id: 'gobstopper', name: 'Gobstopper Run', tooth: 'Lower lateral incisor', theme: 'incisor', blurb: 'It is huge, it is rolling, and it is right behind you.', par: 60, spot: 16, mood: 'ember', tune: 'rush' });
 }
 
@@ -115,6 +119,7 @@ export function frost() {
   b.rope(176.5, 3, 6, 0.85, 2.8); b.swing();
   g.gap(11).flat(4); b.checkpoint(184, 11); x = g.x; g.down(5).flat(3); b.ice(x, 11, 4); b.ice(x + 4, 13, 4); b.ice(x + 8, 15, 5); b.mints(187, 11, 9, 1, 0.5); // x 199, y 16
   g.gap(8).step(-1).flat(4); b.arc(198, 14.4, 10, 2.6, 7); b.coin(203, 18.6); b.ledge(202, 20, 3); b.bubble(205.6, 18.4); b.life(58, 9.8); b.ice(219, 15, 8); arena(b, g, 'chill');
+  wide(b, 183, 11); gummed(b, 140, 14, 6); rolls(b, 102, 13, 'biscuit'); across(b, 9);
   return b.build({ id: 'frost', name: 'Ice Lolly Slide', tooth: 'Upper lateral incisor', theme: 'incisor', blurb: 'Slippery frost, enormous jumps and a lolly with a grudge.', par: 90, spot: 3, mood: 'frost' });
 }
 
@@ -140,6 +145,7 @@ export function yawn() {
   b.wind(149, 0, 25, 18, 360, 4, 0.55, 0.4); b.mover(153, 10, 158, 8, 3, 4.6); b.mover(166, 7, 161, 10, 3, 4.6); b.mints(153, 7.6, 6, 2.4, -0.2);
   g.gap(22).flat(6); b.checkpoint(174, 10); b.coin(163, 4);               // x 172..178, y 10
   b.wind(178, 0, 9, 18, -340, 3.6, 0.5); g.gap(6).step(1).flat(16); b.arc(177, 9, 7, 2, 6); b.bug(188, 8.6, 191); b.life(86, 4.8); b.goalAt(195, 11);
+  vault(b, 7, 12); gummed(b, 192, 11, 7); wide(b, 175, 10, 20); rolls(b, 118, 11, 'moving');
   return b.build({ id: 'yawn', name: 'The Big Yawn', tooth: 'Upper central incisor', theme: 'incisor', blurb: 'Time your jumps with every sleepy breath.', par: 75, spot: 4, mood: 'violet' });
 }
 
@@ -161,6 +167,7 @@ export function wobbly() {
   g.gap(16).flat(5); b.crust(147.4, 8, 150); b.checkpoint(147, 8);           // x 146..151, y 8
   b.crumble(152.5, 8, 2); b.mover(156, 9, 161, 6, 3, 4); b.crumble(165.5, 7, 2); b.mover(169, 8, 174, 10, 3, 4, 0.5); b.crumble(178.5, 10, 2); b.mints(153, 6.6, 9, 3, 0.3); b.bug(164, 3.8, 168);
   g.gap(31).step(3).flat(5); b.life(31, 4.8); arena(b, g, 'gobbler');
+  under(b, 184, 11); gummed(b, 128, 8, 6); wide(b, 84, 8, 20); rolls(b, 9, 13);
   return b.build({ id: 'wobbly', name: 'Wobbly Tooth', tooth: 'Upper central incisor', theme: 'incisor', blurb: 'Nothing keeps still, and something at the end is hungry.', par: 110, spot: 5 });
 }
 
@@ -186,5 +193,6 @@ export function night() {
   b.bubble(164.5, 8.4); b.bubble(168.5, 9.4); b.coin(166.5, 12.6); b.bubble(166.5, 14.4); b.mints(164.5, 6.4, 2, 4, 1);
   g.gap(10).step(2).flat(5); b.checkpoint(174, 10);     // x 172..177, y 10
   g.up(1).flat(4).gap(4).flat(3).gap(4).step(1).flat(14); b.gunk(180, 9, 182.6); b.bug(188, 6.4, 188, 0.8); b.arc(182.6, 8, 4.8, 1.6); b.arc(189.6, 8, 4.8, 1.6); b.life(48, 3.8); b.goalAt(200, 10);
+  under(b, 194, 10); wide(b, 175, 10, 20); rolls(b, 127, 9, 'moving'); gummed(b, 105, 10, 7); wide(b, 90, 10, 12, true);
   return b.build({ id: 'night', name: 'Lights Out', tooth: 'Upper lateral incisor', theme: 'incisor', blurb: 'A mouth at midnight. Squirt glows, so follow the shine.', par: 75, spot: 6, mood: 'night', tune: 'night', dark: true });
 }

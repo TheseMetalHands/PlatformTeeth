@@ -7,7 +7,7 @@ import { Game, POLISH_GOAL, VIEW_H } from './game';
 import { CREAM, GOLD, MINT, SOFT, button, keycap, label, panel, rich, showKeys, star, FONT } from './render/ui';
 import { HeroRig } from './render/hero';
 import { newState } from './sim';
-import { UNLOCKS, movesFor, restart, save, store, untold } from './save';
+import { CROWNS, UNLOCKS, movesFor, restart, save, store, untold } from './save';
 import { Engine, QUALITY } from './gfx/engine';
 import { Mouth } from './gfx/mouth';
 import { Stage } from './gfx/stage';
@@ -44,6 +44,7 @@ function paintTeeth(dt: number) {
   });
 }
 function mouthScene(dt: number) {
+  squirt.golden(save.crowns.length >= CROWNS);
   const title = scene === 'title', to = title ? new THREE.Vector3(Math.sin(t * 0.25) * 0.6, -1.0, 16.5) : new THREE.Vector3(Math.sin(t * 0.2) * 0.35 + mouse.nx * 0.5, 0.1 - mouse.ny * 0.3, 24.5), look = title ? new THREE.Vector3(0, -1.55, 0) : new THREE.Vector3(0, -0.62, 0), k = Math.min(1, dt * 3.2);
   eye.lerp(to, k); aim.lerp(look, k); mouth.cam.position.copy(eye); mouth.cam.aspect = W / VIEW_H; mouth.cam.updateProjectionMatrix(); mouth.cam.lookAt(aim); mouth.update(t); paintTeeth(dt);
   const top = !title && mouth.teeth[SPOT[pick]].upper, a = title ? mouth.spot(14).lerp(mouth.spot(15), 0.5) : mouth.spot(SPOT[pick]); a.y += top ? 0.03 : -0.03;
@@ -117,17 +118,21 @@ function padlock(x: number, y: number, s: number) {
   g.save(); g.translate(x, y); g.shadowColor = 'rgba(30,4,20,.6)'; g.shadowBlur = s * 0.4; g.lineCap = 'round'; g.lineWidth = s * 0.17; g.strokeStyle = '#e9d3c4'; g.beginPath(); g.arc(0, -s * 0.18, s * 0.27, Math.PI, 0); g.lineTo(s * 0.27, 0); g.moveTo(-s * 0.27, -s * 0.18); g.lineTo(-s * 0.27, 0); g.stroke();
   const f = g.createLinearGradient(0, 0, 0, s * 0.6); f.addColorStop(0, '#ffd36b'); f.addColorStop(1, '#d98a1c'); g.fillStyle = f; g.beginPath(); g.roundRect(-s * 0.42, -s * 0.05, s * 0.84, s * 0.64, s * 0.14); g.fill(); g.shadowBlur = 0; g.fillStyle = '#5a2408'; g.beginPath(); g.arc(0, s * 0.2, s * 0.1, 0, 7); g.fill(); g.fillRect(-s * 0.045, s * 0.2, s * 0.09, s * 0.2); g.restore();
 }
+/** The gold crown here is still waiting, and Squirt now knows the move it takes. */
+const canCrown = (L: (typeof levels)[number]) => !!(save.levels[L.id] && movesFor(ids) & L.crownMove && !save.crowns.includes(L.id));
 function map(dt: number) {
   nope = Math.max(0, nope - dt);
   mouthScene(dt); SPOT.forEach((n, lv) => { const q = onScreen(mouth.spot(n, 0.6)); buttons.push({ x: q.x - 42, y: q.y - 42, w: 84, h: 84, hover: () => choose(lv), go: () => enter(lv) }); });
   SPOT.forEach((n, lv) => { if (locked(lv)) { const q = onScreen(mouth.spot(n, 0.55)); padlock(q.x + (lv === pick ? Math.sin(nope * 50) * nope * 14 : 0), q.y, lv === pick ? 34 : 24); } });
-  const shut = locked(pick), L = levels[pick], b = save.levels[L.id], px = W / 2 - 400, py = 604; panel(g, px, py, 800, 94, 30, 0.8); label(g, L.name, px + 34, py + 34, 28, CREAM, 'left'); const nameW = g.measureText(L.name).width + 10; label(g, shut ? `Locked. Clean ${levels[nextUp()].name} first.` : L.blurb, px + 34, py + 66, 18, SOFT, 'left', true, 500);
+  SPOT.forEach((n, lv) => { if (canCrown(levels[lv])) { const q = onScreen(mouth.spot(n, 0.62)); pic(icons.crown, q.x, q.y + Math.sin(t * 3 + lv) * 3, 34); } });
+  const crown = !levels[pick].crownMove || save.crowns.includes(ids[pick]) || !save.levels[ids[pick]] ? '' : canCrown(levels[pick]) ? 'You can reach the gold crown here now!' : 'A gold crown is waiting here for a move you will learn later.';
+  const shut = locked(pick), L = levels[pick], b = save.levels[L.id], px = W / 2 - 400, py = 604; panel(g, px, py, 800, 94, 30, 0.8); label(g, L.name, px + 34, py + 34, 28, CREAM, 'left'); const nameW = g.measureText(L.name).width + 10; label(g, shut ? `Locked. Clean ${levels[nextUp()].name} first.` : crown ? crown : L.blurb, px + 34, py + 66, 18, crown && canCrown(L) ? GOLD : SOFT, 'left', true, 500);
   label(g, `${pick + 1} of ${levels.length}   ${L.tooth}`, px + 40 + nameW, py + 36, 17, GOLD, 'left', true, 500);
-  for (let i = 0; i < 3; i++) { star(g, px + 548 + i * 34, py + 33, 14, !!b && i < b.stars); pic(icons.coin, px + 662 + i * 32, py + 33, 36, !!b?.coins[i]); } if (b && b.polish >= 1) pic(icons.gem, px + 764, py + 33, 42);
-  label(g, b ? `Best ${clock(b.time)}   ${Math.floor(b.polish * 100)}% polished` : 'Not cleaned yet', px + 534, py + 67, 18, SOFT, 'left', true, 500);
+  for (let i = 0; i < 3; i++) { star(g, px + 532 + i * 32, py + 33, 13, !!b && i < b.stars); pic(icons.coin, px + 634 + i * 30, py + 33, 34, !!b?.coins[i]); } if (L.crownMove) pic(icons.crown, px + 730, py + 33, 42, save.crowns.includes(L.id)); if (b && b.polish >= 1) pic(icons.gem, px + 768, py + 33, 40);
+  label(g, b ? `Best ${clock(b.time)}   ${Math.floor(b.polish * 100)}% polished` : 'Not cleaned yet', px + 518, py + 67, 18, SOFT, 'left', true, 500);
   panel(g, 24, 20, 330, 48, 24, 0.55); rich(g, '{move} choose    {ok} play', 189, 45, 19, input.device);
   const all = Object.values(save.levels), won = levels.filter(l => save.levels[l.id]).length, gems = all.filter(l => l.polish >= 1).length;
-  panel(g, W - 390, 20, 366, 48, 24, 0.55); pic(icons.life, W - 360, 43, 44); label(g, `×${save.lives}`, W - 342, 46, 20, CREAM, 'left'); star(g, W - 274, 44, 13, true); label(g, `${all.reduce((n, l) => n + l.stars, 0)} of ${levels.length * 3}`, W - 252, 46, 20, CREAM, 'left'); pic(icons.gem, W - 134, 44, 36); label(g, `${gems} of ${levels.length}`, W - 112, 46, 20, CREAM, 'left');
+  panel(g, W - 490, 20, 466, 48, 24, 0.55); pic(icons.crown, W - 458, 44, 40); label(g, `${save.crowns.length} of ${CROWNS}`, W - 436, 46, 20, CREAM, 'left'); pic(icons.life, W - 360, 43, 44); label(g, `×${save.lives}`, W - 342, 46, 20, CREAM, 'left'); star(g, W - 274, 44, 13, true); label(g, `${all.reduce((n, l) => n + l.stars, 0)} of ${levels.length * 3}`, W - 252, 46, 20, CREAM, 'left'); pic(icons.gem, W - 134, 44, 36); label(g, `${gems} of ${levels.length}`, W - 112, 46, 20, CREAM, 'left');
   if (won === levels.length) label(g, gems === won ? 'Every single tooth is perfect!' : 'The whole mouth is clean!', W / 2, 108, 40, MINT);
   const up = nextUp(); if (up >= 0 && up !== pick) { const flip = mouth.teeth[SPOT[up]].upper, q = onScreen(mouth.spot(SPOT[up], 1.25)), y = q.y + (flip ? 1 : -1) * (12 + Math.sin(t * 4) * 4); g.save(); g.shadowColor = GOLD; g.shadowBlur = 14; g.fillStyle = GOLD; g.beginPath(); const s = flip ? -1 : 1; g.moveTo(q.x, y + 9 * s); g.lineTo(q.x - 11, y - 7 * s); g.lineTo(q.x + 11, y - 7 * s); g.fill(); g.restore(); label(g, 'Next', q.x, y - 20 * s, 17, GOLD); }
   // Left and right follow the arch; up and down swap between the arches.

@@ -46,5 +46,6 @@ export class Stage {
   }
   /** Screen position (0..1, y down) of a level pixel position. */
   project(x: number, y: number) { const p = new THREE.Vector3(x / T, -y / T, 0).project(this.cam); return { x: p.x * 0.5 + 0.5, y: 0.5 - p.y * 0.5 }; }
+  golden(on: boolean) { this.hero.golden(on); }
   free() { this.scene.background = null; dispose(this.scene); freeMaps(); }
 }

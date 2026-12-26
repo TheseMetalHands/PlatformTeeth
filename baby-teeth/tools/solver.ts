@@ -2,13 +2,19 @@
 // using the same `step` as the game. Also checks every coin can be reached.
 import { ALL_MOVES, Controls, Ev, SimState, newState, step } from '../src/sim';
 import { Level, SOLID, T } from '../src/level';
-export { levels } from '../src/levels';
+import { levels } from '../src/levels';
+import { movesAt } from '../src/moves';
+export { levels };
+/** The moves a player has on first reaching a level. */
+export const knownIn = (L: Level) => movesAt(levels.findIndex(f => f().id === L.id));
 
 const HOLD = 10;
-type Move = [x: number, jump: number, dash: number, splat: number, y: number];
+type Move = [x: number, jump: number, dash: number, splat: number, y: number, shoot?: number];
 const MOVES: Move[] = [];
 for (const x of [1, 0, -1]) { MOVES.push([x, 0, 0, 0, 0], [x, 1, 0, 0, 0], [x, 2, 0, 0, 0]); if (x) MOVES.push([x, 0, 1, 0, 0]); }
 MOVES.push([0, 0, 0, 1, 0], [0, 1, 0, 0, 1]);
+// Firing comes last, so it can be left out until the paste shot is known.
+const SHOTS = MOVES.push([1, 0, 0, 0, 0, 1], [-1, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 1]) - 3;
 
 function clone(S: SimState): SimState {
   return { ...S, p: { ...S.p }, bubbles: S.bubbles.slice(), crumbles: S.crumbles.slice(), killed: S.killed.slice(),
@@ -74,8 +80,8 @@ export function search(L: Level, S0: SimState, gx: number, gy: number, done: (S:
       bi = live[(seed = (seed * 1103515245 + 12345) & 0x7fffffff) % live.length];
     }
     const n = buckets[bi].pop()!;
-    for (let m = 0; m < MOVES.length; m++) {
-      if (plain && (MOVES[m][2] || MOVES[m][3])) continue;   // walking and jumping only
+    for (let m = 0; m < (n.S.moves & 2 ? MOVES.length : SHOTS); m++) {
+      if (plain && (MOVES[m][2] || MOVES[m][3] || MOVES[m][5])) continue;   // walking and jumping only
       const S = clone(n.S), hp = S.p.hp, ev: Ev[] = [];
       if (!play(L, S, m, ev, hp)) continue;
       nodes++;
@@ -93,8 +99,8 @@ export function search(L: Level, S0: SimState, gx: number, gy: number, done: (S:
   return { ok: false, S: best.S, moves: path(best), best: { x: best.S.p.x / T, y: best.S.p.y / T }, nodes };
 }
 export function controlsFor(m: number, i: number): Controls {
-  const [x, j, dash, splat, y] = MOVES[m];
-  return { x, y, jump: j > 0, jumpP: j === 1 && i === 0, dashP: dash === 1 && i === 0, downP: splat === 1 && i === 0 };
+  const [x, j, dash, splat, y, shoot] = MOVES[m];
+  return { x, y, jump: j > 0, jumpP: j === 1 && i === 0, dashP: dash === 1 && i === 0, downP: splat === 1 && i === 0, shootP: !!shoot && i === 0 };
 }
 function play(L: Level, S: SimState, m: number, ev: Ev[], hp: number) {
   for (let i = 0; i < HOLD; i++) { step(L, S, controlsFor(m, i), ev); if (S.p.hp < hp || S.p.dead > 0) return false; if (S.done) break; }
@@ -103,7 +109,7 @@ function play(L: Level, S: SimState, m: number, ev: Ev[], hp: number) {
 
 /** Full run: cores first (molar), then the goal. */
 export function solve(L: Level, clean?: Uint8Array) {
-  let S = newState(L); if (clean) S.clean = clean; const moves: number[] = []; const log: string[] = [];
+  let S = newState(L, knownIn(L)); if (clean) S.clean = clean; const moves: number[] = []; const log: string[] = [];
   const visit = (stops: [number, number][]) => stops.every(([x, y]) => {
     const r = search(L, S, x * T, y * T, s => s.p.grounded && Math.abs(s.p.y - y * T) < 4 && Math.abs(s.p.x - x * T) < 150);
     log.push(`ledge ${x},${y}: ${r.ok ? 'ok' : `STUCK near ${r.best.x.toFixed(1)},${r.best.y.toFixed(1)}`} (${r.nodes} states)`);
@@ -136,7 +142,7 @@ export function solve(L: Level, clean?: Uint8Array) {
 }
 
 export function checkCoins(L: Level) {
-  const out: string[] = []; let ok = true;
+  const out: string[] = [], known = knownIn(L); let ok = true;
   L.pickups.forEach((k, i) => {
     if (k.kind !== 'coin' && k.kind !== 'life') return;
     // Start from the nearest checkpoint that comes before it, as a player would.
@@ -144,7 +150,7 @@ export function checkCoins(L: Level) {
     const spots = [-1, ...L.checkpoints.keys()].sort((a, b) => dist(a) - dist(b));
     function dist(c: number) { const q = c < 0 ? L.start : L.checkpoints[c]; return Math.hypot(q.x - k.x, q.y - k.y); }
     for (const c of spots.slice(0, 3)) {
-      const S = newState(L, k.kind === 'life' ? ALL_MOVES : 0), q = c < 0 ? L.start : L.checkpoints[c];
+      const S = newState(L, k.kind === 'life' ? ALL_MOVES : known), q = c < 0 ? L.start : L.checkpoints[c];
       S.checkpoint = c; S.p.x = q.x; S.p.y = q.y;
       const r = search(L, S, k.x, k.y, s => !!s.taken[i], 150000);
       if (r.ok) { hit = r; from = c; break; }
@@ -156,14 +162,14 @@ export function checkCoins(L: Level) {
   return { ok, out };
 }
 
-/** Every mint must be collectable with the basic moves. Anything picked up during one search counts for all. */
+/** Every mint must be collectable with the moves known by then. Anything picked up during one search counts for all. */
 export function checkMints(L: Level) {
-  const got = new Uint8Array(L.pickups.length), missed: string[] = [];
+  const got = new Uint8Array(L.pickups.length), missed: string[] = [], known = knownIn(L);
   L.pickups.forEach((k, i) => {
     if (k.kind !== 'mint' || got[i]) return;
     const spots = [L.start, ...L.checkpoints].map((q, c) => ({ q, c: c - 1 })).sort((a, b) => Math.hypot(a.q.x - k.x, a.q.y - k.y) - Math.hypot(b.q.x - k.x, b.q.y - k.y));
     for (const { q, c } of spots.slice(0, 3)) {
-      const S = newState(L); S.checkpoint = c; S.p.x = q.x; S.p.y = q.y;
+      const S = newState(L, known); S.checkpoint = c; S.p.x = q.x; S.p.y = q.y;
       search(L, S, k.x, k.y, s => { for (let j = 0; j < got.length; j++) if (s.taken[j]) got[j] = 1; return !!got[i]; }, 120000);
       if (got[i]) return;
     }

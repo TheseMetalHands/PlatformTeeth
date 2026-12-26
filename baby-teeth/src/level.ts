@@ -3,7 +3,9 @@
 
 export const T = 48;
 
-export const EMPTY = 0, SOLID = 1, ONEWAY = 2, TARTAR = 3, SPIKE = 4, ACID = 5;
+export const EMPTY = 0, SOLID = 1, ONEWAY = 2, TARTAR = 3, SPIKE = 4, ACID = 5, /** Chewing gum, which only paste dissolves. */ GUM = 6, /** Hard tartar, which only a mega splat cracks. */ ROCK = 7;
+/** Plugs block the way until the right move clears them, a whole joined patch at a time. */
+export const isPlug = (t: number) => t === TARTAR || t === GUM || t === ROCK;
 // Slopes: gentle ones span two tiles, steep ones span one.
 export const UP_LO = 10, UP_HI = 11, DN_HI = 12, DN_LO = 13, UP_45 = 14, DN_45 = 15;
 
@@ -39,7 +41,7 @@ export interface Bubble { x: number; y: number; r: number; }
 export interface Brush { x: number; y: number; w: number; power: number; }
 export interface Zip { x1: number; y1: number; x2: number; y2: number; }
 export interface Rope { x: number; y: number; len: number; amp: number; period: number; phase: number; }
-export interface Pickup { kind: 'mint' | 'coin' | 'heart' | 'life'; x: number; y: number; }
+export interface Pickup { kind: 'mint' | 'coin' | 'heart' | 'life' | 'crown'; x: number; y: number; }
 export interface Core { x: number; y: number; }
 export interface Checkpoint { x: number; y: number; }
 export interface Hint { x: number; y: number; w: number; text: string; }
@@ -54,7 +56,7 @@ export interface Soda { triggerY: number; startY: number; stopY: number; speed: 
 
 export type Theme = 'incisor' | 'canine' | 'molar';
 export type Mood = 'peach' | 'violet' | 'amber' | 'mint' | 'candy' | 'night' | 'frost' | 'ember';
-export type Tune = Theme | 'rush' | 'night' | 'boss';
+export type Tune = Theme | 'rush' | 'night';
 export interface Meta {
   id: string; name: string; tooth: string; theme: Theme; blurb: string; par: number;
   /** Which of the 20 map teeth it sits on: ten upper, then ten lower, left to right. */
@@ -74,11 +76,14 @@ export interface Level extends Meta {
   /** What coats each surface tile: a toffee patch number from 1, or FROST. */
   coat: Uint8Array;
   /** Tartar group per tile, so a splat clears a whole lump at once. 0 means none. */
-  breakGroup: Uint8Array; breakCount: number;
+  breakGroup: Uint8Array; breakCount: number; /** The move the gold crown needs, or 0 if there is no crown. */ crownMove: number; gates: Gate[]; /** 0 on the first tooth, 1 on the last: how fast everything runs. */ heat: number;
   /** Surface tiles that start grimy, indexed like `tiles`. */
   polishable: Uint8Array; polishTotal: number;
 }
 
+type Spot = { x?: number; x1?: number; x2?: number; y?: number; y1?: number; y2?: number };
+/** Walking from x1,y1 to x2,y2 takes `move`, a bit from the sim. */
+export interface Gate { x1: number; y1: number; x2: number; y2: number; move: number; }
 export class LevelBuilder {
   tiles: Uint8Array;
   enemies: Enemy[] = []; movers: Mover[] = []; crumbles: Crumble[] = []; bubbles: Bubble[] = [];
@@ -86,6 +91,7 @@ export class LevelBuilder {
   cores: Core[] = []; checkpoints: Checkpoint[] = []; hints: Hint[] = [];
   soda: Soda | null = null; gusts: Gust[] = []; toffees: Toffee[] = []; boss: Boss | null = null;
   private frost: [number, number, number][] = []; private rolling: Omit<Chase, 'ys'> | null = null;
+  private crownMove = 0;
   start = { x: 0, y: 0 }; goal = { x: 0, y: 0 };
 
   constructor(public w: number, public h: number) { this.tiles = new Uint8Array(w * h); }
@@ -100,6 +106,31 @@ export class LevelBuilder {
   clear(x: number, y: number, w: number, h: number) { return this.fill(x, y, w, h, EMPTY); }
   ledge(x: number, y: number, w: number) { return this.fill(x, y, w, 1, ONEWAY); }
   tartar(x: number, y: number, w: number, h: number) { return this.fill(x, y, w, h, TARTAR); }
+  /** Places where the way on needs a move, for the tests: from one spot of ground to another. */
+  gates: Gate[] = [];
+  /** Makes room for `n` more columns at x, stretching whatever ground and tunnels are there. Everything beyond moves along. */
+  insertX(at: number, n: number) {
+    this.moved.push({ x: at, n });
+    const old = this.tiles, w = this.w; this.w += n; this.tiles = new Uint8Array(this.w * this.h);
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) { let t = old[y * w + (x < at ? x : x < at + n ? at - 1 : x - n)]; if (x >= at && x < at + n && t !== SOLID) t = EMPTY; this.tiles[y * this.w + x] = t; }
+    const f = (v: number) => (v >= at * T ? v + n * T : v), g = (v: number) => (v >= at ? v + n : v); this.shift(q => { for (const k of ['x', 'x1', 'x2'] as const) if (typeof q[k] === 'number') q[k] = f(q[k]!); });
+    for (const q of this.toffees) q.x = g(q.x); for (const q of this.frost) q[0] = g(q[0]); if (this.rolling) for (const k of ['trigger', 'start', 'stop'] as const) this.rolling[k] = f(this.rolling[k]);
+  }
+  /** The same for rows. Only the outer walls run through the new rows. */
+  insertY(at: number, n: number) {
+    this.moved.push({ y: at, n });
+    const old = this.tiles, w = this.w; this.h += n; this.tiles = new Uint8Array(w * this.h); let l = 0, r = 0; while (l < w && old[(at - 1) * w + l] === SOLID) l++; while (r < w && old[(at - 1) * w + w - 1 - r] === SOLID) r++;
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < w; x++) this.tiles[y * w + x] = y < at ? old[y * w + x] : y < at + n ? +(x < l || x >= w - r) : old[(y - n) * w + x];
+    const f = (v: number) => (v > at * T ? v + n * T : v); this.shift(q => { for (const k of ['y', 'y1', 'y2'] as const) if (typeof q[k] === 'number') q[k] = f(q[k]!); });
+    for (const q of this.toffees) q.y += q.y > at ? n : 0; for (const q of this.frost) q[1] += q[1] > at ? n : 0; if (this.soda) for (const k of ['triggerY', 'startY', 'stopY'] as const) this.soda[k] = f(this.soda[k]);
+  }
+  /** Extra seconds for the target time, and the moves made so far, so that a bot's route can follow. */
+  extra = 0; private moved: { x?: number; y?: number; n: number }[] = [];
+  private shift(f: (q: Spot) => void) {
+    for (const list of [this.enemies, this.movers, this.crumbles, this.bubbles, this.brushes, this.zips, this.ropes, this.pickups, this.cores, this.checkpoints, this.hints, this.gusts, this.gates, [this.start, this.goal], this.boss ? [this.boss] : []]) for (const q of list) f(q as Spot);
+  }
+  gum(x: number, y: number, w: number, h: number) { return this.fill(x, y, w, h, GUM); }
+  rock(x: number, y: number, w: number, h: number) { return this.fill(x, y, w, h, ROCK); }
   spikes(x: number, y: number, w: number) { return this.fill(x, y, w, 1, SPIKE); }
   acid(x: number, y: number, w: number, h: number) { return this.fill(x, y, w, h, ACID); }
 
@@ -153,19 +184,23 @@ export class LevelBuilder {
   coin(x: number, y: number) { this.pickups.push({ kind: 'coin', x: x * T, y: y * T }); }
   /** An extra life. Each can be found once per game, and most need a move learned later. */
   life(x: number, y: number) { this.pickups.push({ kind: 'life', x: x * T, y: y * T }); }
+  /** The gold crown: one per level, out of reach until `move` has been learned. */
+  crown(x: number, y: number, move: number) { this.crownMove = move; this.pickups.push({ kind: 'crown', x: x * T, y: y * T }); }
   heart(x: number, y: number) { this.pickups.push({ kind: 'heart', x: x * T, y: y * T }); }
 
   build(meta: Meta): Level {
+    const along = (stops?: [number, number][]) => stops?.map(([x, y]): [number, number] => { for (const m of this.moved) { if (m.x !== undefined && x >= m.x) x += m.n; if (m.y !== undefined && y > m.y) y += m.n; } return [x, y]; });
+    meta = { ...meta, par: meta.par + this.extra, route: along(meta.route), way: meta.way && Object.fromEntries(Object.entries(meta.way).map(([k, v]) => [k, along(v)!])) };
     const { w, h, tiles } = this;
     const at = (x: number, y: number) => (x < 0 || x >= w || y >= h ? SOLID : y < 0 ? EMPTY : tiles[y * w + x]);
     const breakGroup = new Uint8Array(w * h);
     let breakCount = 0;
     for (let i = 0; i < tiles.length; i++) {
-      if (tiles[i] !== TARTAR || breakGroup[i]) continue;
-      const id = ++breakCount, stack = [i];
+      if (!isPlug(tiles[i]) || breakGroup[i]) continue;
+      const id = ++breakCount, stack = [i], kind = tiles[i];
       while (stack.length) {
         const k = stack.pop()!;
-        if (tiles[k] !== TARTAR || breakGroup[k]) continue;
+        if (tiles[k] !== kind || breakGroup[k]) continue;
         breakGroup[k] = id;
         const x = k % w;
         if (x > 0) stack.push(k - 1);
@@ -195,13 +230,13 @@ export class LevelBuilder {
       let k = 0.15;
       for (; k < 3; k += 1 / 60) {
         const p = shotPos(e, k), t = at(Math.floor(p.x / T), Math.floor(p.y / T));
-        if (t === SOLID || isSlope(t) || t === TARTAR) break;
+        if (t === SOLID || isSlope(t) || isPlug(t)) break;
       }
       e.shotLife = k;
     }
     const { enemies, movers, crumbles, bubbles, brushes, zips, ropes, pickups, cores, checkpoints, hints, soda, start, goal, gusts, boss } = this, toffees = this.toffees.map(q => ({ x: q.x * T, y: q.y * T, w: q.w * T }));
     return { ...meta, w, h, tiles, start, goal, enemies, movers, crumbles, bubbles, brushes, zips, ropes, pickups, cores,
-      checkpoints, hints, soda, gusts, toffees, chase, boss, coat, breakGroup, breakCount, polishable, polishTotal };
+      checkpoints, hints, soda, gusts, toffees, chase, boss, coat, breakGroup, breakCount, polishable, polishTotal, crownMove: this.crownMove, gates: this.gates, heat: 0 };
   }
 }
 

@@ -117,3 +117,7 @@ export const film = (tint = 0x9fe8ff) => new THREE.ShaderMaterial({
     vec3 h=normalize(v+normalize(vec3(-.5,.8,.7))); float s=pow(max(dot(n,h),0.),90.)*3.+pow(max(dot(n,normalize(v+vec3(.6,-.7,.3))),0.),40.)*.5;
     gl_FragColor=vec4(mix(uTint,ir,.45)*(.35+f*1.2)+s, .10+pow(f,2.4)*.85+s); }`,
 });
+/** Stretched, tooth-marked chewing gum. */
+export const chewed = () => dress(gloss(0xff6aa9, 0.34, { clearcoat: 0.8, clearcoatRoughness: 0.3 }), { color: 'float n=fbm(vWp*1.7); diffuseColor.rgb=mix(vec3(.62,.06,.24),vec3(1.,.36,.62),smoothstep(.25,.72,n));', bump: 'fbm(vWp*vec3(1.6,3.2,1.6))*.22+vn(vWp*7.)*.03', glow: 'totalEmissiveRadiance+=vec3(1.,.22,.5)*(.05+.45*pow(1.-ndv,2.2));' });
+/** Tartar set hard as slate, with violet light in its cracks. */
+export const hardRock = () => dress(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.35 }), { color: 'float n=fbm(vWp*2.1); float cr=1.-smoothstep(.0,.05,abs(fbm(vWp*1.3+4.)-.48)); diffuseColor.rgb=mix(vec3(.035,.03,.06),vec3(.15,.13,.22),n);', bump: 'fbm(vWp*3.)*.3', glow: 'float c2=1.-smoothstep(.0,.035,abs(fbm(vWp*1.3+4.)-.48)); totalEmissiveRadiance+=vec3(.45,.16,1.)*c2*.9;' });

@@ -57,6 +57,8 @@ export class Hero3 {
     this.cape = new THREE.Mesh(cg, dress(new THREE.MeshPhysicalMaterial({ color: 0xe0202c, roughness: 0.38, sheen: 1, sheenRoughness: 0.3, sheenColor: new THREE.Color(0xff9a8a), side: THREE.DoubleSide }), { bump: 'vn(vOp*90.)*.002', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*.12;' }));
     this.cape.castShadow = true; this.cape.frustumCulled = false; this.root.add(this.body);
   }
+  /** All fourteen gold crowns turn the cape to gold. */
+  golden(on: boolean) { const m = this.cape.material as THREE.MeshPhysicalMaterial; m.color.set(on ? 0xffb21e : 0xe0202c); m.metalness = on ? 0.85 : 0; m.roughness = on ? 0.24 : 0.38; m.sheenColor.set(on ? 0xfff0b0 : 0xff9a8a); }
   /** The cape lives in world space, so it is added beside the hero. */
   addTo(s: THREE.Object3D) { s.add(this.root, this.cape); }
 

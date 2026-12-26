@@ -1,11 +1,14 @@
 // All sound is synthesised here: short effects plus a small step sequencer for music.
-import type { Tune } from './level';
+import { BossTune, THEMES } from './bossmusic';
+import type { Tune as LevelTune } from './level';
+
+export type Tune = LevelTune | `boss-${BossTune}`;
 
 const N = (n: number) => 440 * 2 ** ((n - 69) / 12);
 interface Song { bpm: number; chords: number[][]; lead: (number | null)[]; swing: number; }
 // Lead entries are scale steps above the chord root, one per eighth note over four bars.
 const _ = null;
-const SONGS: Record<Tune | 'menu', Song> = {
+const SONGS: Record<LevelTune | 'menu', Song> = {
   menu: { bpm: 104, swing: 0.16, chords: [[60, 64, 67], [57, 60, 64], [65, 69, 72], [67, 71, 74]],
     lead: [12, _, 7, _, 4, 7, _, _, 12, _, 7, _, 3, _, 7, _, 12, _, 16, _, 12, 7, _, _, 11, _, 7, _, 4, _, 2, _] },
   incisor: { bpm: 138, swing: 0.1, chords: [[62, 66, 69], [59, 62, 66], [67, 71, 74], [69, 73, 76]],
@@ -14,8 +17,6 @@ const SONGS: Record<Tune | 'menu', Song> = {
     lead: [12, 12, _, 12, 15, _, 12, _, 10, 10, _, 10, 7, _, 3, _, 12, 12, _, 12, 16, _, 14, _, 12, _, 11, _, 7, _, 11, _] },
   night: { bpm: 88, swing: 0.22, chords: [[57, 60, 64], [62, 65, 69], [53, 57, 60], [52, 56, 59]],
     lead: [_, _, 12, _, _, 7, _, _, _, _, 3, _, _, 7, _, _, _, _, 12, _, 11, _, 7, _, _, _, 4, _, _, _, 8, _] },
-  boss: { bpm: 148, swing: 0, chords: [[52, 55, 59], [53, 57, 60], [52, 55, 59], [50, 54, 57]],
-    lead: [12, _, 12, 13, 12, _, 7, _, 12, _, 11, _, 7, _, 4, _, 12, _, 12, 13, 15, _, 12, _, 16, _, 12, _, 10, _, 6, _] },
   canine: { bpm: 126, swing: 0, chords: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]],
     lead: [12, _, _, 7, _, _, 3, _, 12, _, _, 7, _, 4, _, _, 12, _, _, 7, _, _, 11, _, 12, _, 8, _, 7, _, 4, _] },
   molar: { bpm: 96, swing: 0.2, chords: [[62, 65, 69], [58, 62, 65], [55, 58, 62], [57, 61, 64]],
@@ -24,7 +25,7 @@ const SONGS: Record<Tune | 'menu', Song> = {
 
 export class Sound {
   private ctx: AudioContext | null = null;
-  private sfx!: GainNode; private music!: GainNode; private noiseBuf!: AudioBuffer;
+  private sfx!: GainNode; private music!: GainNode; private band!: GainNode; private noiseBuf!: AudioBuffer;
   private song: Tune | 'menu' | null = null; private wanted: Tune | 'menu' | null = null;
   private stepAt = 0; private stepN = 0;
   musicOn = true; sfxOn = true;
@@ -36,7 +37,7 @@ export class Sound {
     const c = this.ctx = new AudioContext();
     const out = c.createDynamicsCompressor(); out.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.connect(out);
-    this.music = c.createGain(); this.music.connect(out);
+    this.music = c.createGain(); this.music.connect(out); this.band = c.createGain(); this.band.gain.value = 0.72; this.band.connect(this.music);
     this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -58,7 +59,8 @@ export class Sound {
     const c = this.ctx;
     if (!c || !this.song) return;
     if (this.stepAt < c.currentTime - 0.3) this.stepAt = c.currentTime + 0.05;
-    const s = SONGS[this.song], eighth = 30 / s.bpm;
+    if (this.song.startsWith('boss-')) { this.fight(this.song.slice(5) as BossTune); return; }
+    const s = SONGS[this.song as LevelTune | 'menu'], eighth = 30 / s.bpm;
     while (this.stepAt < c.currentTime + 0.12) {
       const i = this.stepN % 32, bar = i >> 3, beat = i & 7, ch = s.chords[bar], t = this.stepAt + (beat & 1 ? s.swing * eighth : 0);
       const pass = Math.floor(this.stepN / 32) % 4;
@@ -71,6 +73,39 @@ export class Sound {
       if (beat & 1) this.noise(t, 0.03, 7500, 0.12, this.music);
       this.stepAt += eighth; this.stepN++;
     }
+  }
+
+  /** How close the boss is to falling, from 0 to 1. Raises the tempo and brings in more of the band. */
+  heat = 0;
+  private fight(name: BossTune) {
+    const c = this.ctx!, s = THEMES[name], o = this.band, hard = (r: string, i: number) => (r[i] === 'X' ? 1 : r[i] === 'x' ? 0.55 : 0);
+    while (this.stepAt < c.currentTime + 0.12) {
+      const len = 60 / s.bpm / s.beat / (1 + this.heat * 0.14), t = this.stepAt, i = this.stepN % s.bar, bar = Math.floor(this.stepN / s.bar), b = bar % 4, ch = s.chords[b], pass = Math.floor(bar / 4), full = pass > 0 || this.heat > 0;
+      const bass = { r: 0, o: 12, f: 7, t: 6, s: 1 }[s.bass[i]]; if (bass !== undefined) { this.voice(N(ch[0] - 24 + bass), t, s.bassLen, s.bassTone, 0.5, s.bassCut * (1 + this.heat), o); this.tone(N(ch[0] - 24 + bass), t, s.bassLen * 1.2, 'sine', 0.42, o); }
+      const k = hard(s.kick, i), n = hard(s.snare, i), h = hard(s.hat, i), m = hard(s.boom, i);
+      if (k) { this.sweep(150, 40, t, 0.16, 'sine', 0.75 * k, o); this.noise(t, 0.02, 2600, 0.2 * k, o); }
+      if (n && full) { this.noise(t, 0.16, 1500, 0.5 * n, o); this.sweep(220, 130, t, 0.1, 'triangle', 0.3 * n, o); }
+      if (h && full) this.noise(t, 0.03, 8200, 0.1 * h * (1 + this.heat), o);
+      if (m) { this.sweep(78, 30, t, 0.9, 'sine', 0.8 * m, o); this.noise(t, 0.5, 120, 0.7 * m, o, 60); }
+      // The tune waits for the second pass, so the fight opens on drums and dread. The last hit brings an octave on top.
+      const l = parseInt(s.lead[b][i], 36); if (full && l === l) { const f = N(ch[0] + l + s.leadUp); this.voice(f, t, s.leadLen, s.leadTone, 0.24, s.leadCut, o); if (s.leadTone !== 'sine') this.voice(f * 1.006, t, s.leadLen, s.leadTone, 0.16, s.leadCut, o); if (this.heat > 0.5) this.voice(f * 2, t, s.leadLen * 0.8, s.leadTone, 0.09, s.leadCut * 1.6, o); }
+      const span = len * s.bar;
+      if (s.pad === 'choir' && i === 0) for (const q of [0, ...ch.map(x => x - ch[0]), 12]) for (const d of [0.994, 1.007]) this.swell(N(ch[0] + q) * d, t, span * 1.1, 'sawtooth', 0.075, 760);
+      if (s.pad === 'tremolo' && !(i % 2) && full) for (const q of ch) this.voice(N(q + 12), t, len * 1.7, 'sawtooth', 0.055 + (i / s.bar) * 0.05, 2200, o);
+      if (s.pad === 'bells') { if (i === 0) { this.swell(N(ch[0] - 12), t, span, 'sawtooth', 0.2, 180); this.swell(N(ch[2]) * 1.004, t, span, 'triangle', 0.09, 1400); this.noise(t, span * 0.9, 500, 0.12, o, 1500); } if (i === 6 || i === 14) for (const q of [24, 25]) { const f = N(ch[0] + q); this.tone(f * 2, t, 1.3, 'sine', 0.06, o); this.tone(f * 5.4, t, 0.5, 'sine', 0.025, o); } }
+      if (s.pad === 'organ' && (i === 4 || i === 8)) for (const q of ch) for (const d of [1, 1.012]) this.voice(N(q + 12) * d, t, 0.17, 'square', 0.06, 1300, o);
+      if (name === 'king' && i === 0 && !(bar % 2)) for (const [r, v] of [[1, 0.2], [2.76, 0.1], [5.4, 0.05]]) this.tone(N(60) * r, t, 2.4, 'sine', v, o);   // a bell
+      if (b === 3 && i === s.bar - 8) { this.noise(t, len * 8, 400, 0.3, o, 5200); this.sweep(N(ch[0] - 12), N(ch[0] + 6), t, len * 8, 'sawtooth', 0.07, o); }                       // a rush into the next round
+      this.stepAt += len; this.stepN++;
+    }
+  }
+  /** A note through a closing filter, so it has bite at the front and weight after. */
+  private voice(f: number, t: number, len: number, type: OscillatorType, vol: number, cut: number, out: AudioNode) {
+    const q = this.ctx!.createBiquadFilter(); q.type = 'lowpass'; q.Q.value = 3; q.frequency.setValueAtTime(cut * 2.2, t); q.frequency.exponentialRampToValueAtTime(Math.max(60, cut * 0.6), t + len); q.connect(out); this.tone(f, t, len, type, vol, q);
+  }
+  /** A held note that rises and fades. */
+  private swell(f: number, t: number, len: number, type: OscillatorType, vol: number, cut: number) {
+    const c = this.ctx!, o = c.createOscillator(), g = c.createGain(), q = c.createBiquadFilter(); o.type = type; o.frequency.value = f; q.type = 'lowpass'; q.frequency.value = cut; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + len); o.connect(q); q.connect(g); g.connect(this.band); o.start(t); o.stop(t + len + 0.05);
   }
 
   private env(t: number, len: number, vol: number, out: AudioNode) {
@@ -129,6 +164,8 @@ export class Sound {
       case 'shoot': S(620, 240, 0.12, 'triangle', 0.4); Z(0.07, 1500, 0.3); break;
       case 'blobhit': S(240, 110, 0.09, 'sine', 0.4); Z(0.06, 900, 0.3); break;
       case 'ping': S(1500, 1100, 0.09, 'square', 0.1); break;
+      case 'crown': [67, 71, 74, 79, 83, 86, 91, 95].forEach((n, i) => { S(N(n), N(n), 0.5, 'triangle', 0.36, i * 0.06); S(N(n + 12), N(n + 12), 0.3, 'sine', 0.16, i * 0.06 + 0.02); }); break;
+      case 'melt': Z(0.35, 900, 0.5, 260); S(520, 120, 0.3, 'sine', 0.45); S(700, 200, 0.22, 'sine', 0.3, 0.07); break;
       case 'life': [72, 76, 79, 84, 88, 91].forEach((n, i) => S(N(n), N(n), 0.3, 'triangle', 0.4, i * 0.07)); break;
       case 'over': [64, 62, 60, 55, 52].forEach((n, i) => S(N(n), N(n), 0.5, 'triangle', 0.4, i * 0.2)); break;
       case 'stuck': S(300, 140, 0.16, 'triangle', 0.3); Z(0.08, 500, 0.25); break;

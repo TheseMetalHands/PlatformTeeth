@@ -1,7 +1,7 @@
 // One play-through of a level: runs the sim, turns its events into feel, and draws the world.
 import { BODY, Boss, Level, T } from './level';
 import { Controls, DT, Ev, HEIGHT, MAX_HP, SimState, gateOpen, newState, step } from './sim';
-import { MINTS_PER_LIFE, UNLOCKS, save, store } from './save';
+import { CROWNS, MINTS_PER_LIFE, UNLOCKS, save, store } from './save';
 import { Sound } from './audio';
 import { Input } from './input';
 import { HeroRig } from './render/hero';
@@ -32,9 +32,10 @@ export class Game {
   constructor(public L: Level, private sound: Sound, private input: Input, private w: number, private stage: Stage, private icons: Icons, moves = 0) {
     this.S = newState(L, moves);
     if (save.found.includes(L.id)) L.pickups.forEach((p, i) => { if (p.kind === 'life') this.S.taken[i] = 1; });
+    if (save.crowns.includes(L.id)) L.pickups.forEach((p, i) => { if (p.kind === 'crown') this.S.taken[i] = 1; });
     this.mintTotal = L.pickups.filter(p => p.kind === 'mint').length;
     this.coinIds = L.pickups.map((p, i) => (p.kind === 'coin' ? i : -1)).filter(i => i >= 0);
-    this.rig.reset(this.S.p); this.px = this.S.p.x; this.py = this.S.p.y; this.snapCam();
+    stage.golden(save.crowns.length >= CROWNS); this.rig.reset(this.S.p); this.px = this.S.p.x; this.py = this.S.p.y; this.snapCam();
   }
   resize(w: number) { this.w = w; this.snapCam(); }
   get polish() { return this.S.cleanCount / this.L.polishTotal; }
@@ -100,7 +101,7 @@ export class Game {
       case 'kill': { const col = { gunk: ['#c9c23c', '#a49a26'], bug: ['#ff9ed0', '#fff'], crust: ['#a5714a', '#d9a873'], sour: ['#ffd93b', '#d6f04a'] }[this.L.enemies[e.i].kind]; fx.burst(e.x, e.y, 16, col, 300, 140, 8); fx.ring(e.x, e.y, 70, '#fff', 0.25); fx.sparkle(e.x, e.y, 5, 60); this.freeze = 0.05; fx.shake = Math.max(fx.shake, 5); rig.squash(4); sound.fx('kill'); input.rumble(0.4, 80); break; }
       case 'hurt': fx.burst(e.x, e.y, 14, ['#fff', '#ff6f73', '#2fd0c5'], 300, 120); fx.shake = 11; this.freeze = 0.08; sound.fx('hurt'); input.rumble(0.9, 200); break;
       case 'die': fx.burst(e.x, e.y, 26, ['#fff', '#fff', '#ff6f73', '#2fd0c5'], 380, 260, 9); fx.shake = 10; sound.fx('die'); input.rumble(0.8, 260); break;
-      case 'respawn': if (this.L.boss || this.L.chase) sound.play(this.S.chaseOn ? 'rush' : this.L.tune ?? this.L.theme); rig.reset(this.S.p); this.px = e.x; this.py = e.y; fx.ring(e.x, e.y - 18, 70, '#b8fff6'); fx.sparkle(e.x, e.y - 20, 8, 60); sound.fx('respawn'); break;
+      case 'respawn': sound.heat = 0; if (this.L.boss || this.L.chase) sound.play(this.S.chaseOn ? 'rush' : this.L.tune ?? this.L.theme); rig.reset(this.S.p); this.px = e.x; this.py = e.y; fx.ring(e.x, e.y - 18, 70, '#b8fff6'); fx.sparkle(e.x, e.y - 20, 8, 60); sound.fx('respawn'); break;
       case 'clean':
         this.stage.grime.clean(e.i);
         if (Math.random() < 0.55) fx.sparkle(e.x, e.y, 1, 40);
@@ -112,6 +113,7 @@ export class Game {
         const k = this.L.pickups[e.i].kind;
         if (k === 'mint') { this.mints++; fx.sparkle(e.x, e.y, 3, 26, '#d8fff2'); if (++save.mints >= MINTS_PER_LIFE) { save.mints -= MINTS_PER_LIFE; this.gainLife(e.x, e.y); } }
         else if (k === 'life') { save.found.push(this.L.id); this.gainLife(e.x, e.y); break; }
+        else if (k === 'crown') { save.crowns.push(this.L.id); store(); if (save.crowns.length === CROWNS) this.stage.golden(true); fx.sparkle(e.x, e.y, 40, 200, '#ffe88a'); fx.ring(e.x, e.y, 170, '#ffe88a', 0.6); fx.burst(e.x, e.y, 26, ['#ffcf3a', '#fff0ae', '#fff'], 360, 200, 8); fx.text(e.x, e.y - 60, save.crowns.length === CROWNS ? 'Every gold crown! Squirt has a golden cape!' : `Gold crown ${save.crowns.length} of ${CROWNS}!`, '#ffe88a'); this.freeze = 0.12; input.rumble(0.7, 350); }
         else if (k === 'coin') { fx.sparkle(e.x, e.y, 14, 90, '#ffe88a'); fx.ring(e.x, e.y, 90, '#ffe88a'); fx.text(e.x, e.y - 40, `Fairy coin ${this.coins.filter(Boolean).length}/3`, '#ffe88a'); this.freeze = 0.05; }
         else fx.ring(e.x, e.y, 60, '#ff9fa0');
         sound.fx(k); break;
@@ -119,6 +121,7 @@ export class Game {
       case 'pop': fx.burst(e.x, e.y, 10, ['#d8f7ff', '#8fe3ff'], 230, 40, 5, 300); fx.ring(e.x, e.y, 55, '#d8f7ff', 0.25); rig.squash(5); sound.fx('pop'); break;
       case 'crumble': fx.burst(e.x, e.y + 14, 6, ['#e0a35c', '#a5672f'], 90, 0, 4); sound.fx('crumble'); break;
       case 'break': fx.burst(e.x, e.y + 16, 30, ['#b98352', '#6d4030', '#d9a873'], 380, 160, 10); fx.shake = 13; sound.fx('break'); break;
+      case 'melt': fx.burst(e.x, e.y, 34, ['#ff7ab8', '#ffb3d6', '#fff', '#e0508f'], 340, 120, 10); fx.ring(e.x, e.y, 110, '#ffd0e6', 0.35); fx.shake = 7; sound.fx('melt'); input.rumble(0.4, 120); break;
       case 'checkpoint': store(); fx.sparkle(e.x, e.y - 50, 10, 70); fx.text(e.x, e.y - 105, 'Rinse!', '#b8fff6'); sound.fx('checkpoint'); break;
       case 'fill': { const n = this.S.filled.filter(Boolean).length; fx.burst(e.x, e.y - 10, 30, ['#fff', '#2fd0c5', '#ff6f73'], 420, 260, 10); fx.sparkle(e.x, e.y - 20, 18, 150); fx.text(e.x, e.y - 90, `Cavity filled! ${n}/${this.L.cores.length}`); fx.shake = 12; sound.fx('fill'); input.rumble(0.8, 300); break; }
       case 'drain': fx.text(e.x, e.y - 90, 'The soda is draining away', '#ffd9a0'); sound.fx('soda'); break;
@@ -126,10 +129,10 @@ export class Game {
       case 'scrub': fx.burst(e.x, e.y - 6, 26, ['#a8571c', '#e09a4a', '#6a3010'], 420, 220, 9); fx.ring(e.x, e.y, 170, '#ffd9a0'); sound.fx('break'); break;
       case 'chase': fx.shake = 14; sound.fx('soda'); sound.play('rush'); input.rumble(0.8, 700); break;
       case 'chaseend': fx.burst(e.x, e.y, 60, ['#ee1a29', '#ff9e0d', '#0d9e99', '#cc298c', '#fff'], 620, 260, 13); fx.ring(e.x, e.y, 260, '#fff', 0.5); fx.shake = 20; fx.text(this.S.p.x, this.S.p.y - 120, 'It smashed! You made it!', '#ffe88a'); sound.fx('break'); sound.fx('gate'); input.rumble(1, 350); break;
-      case 'boss': fx.shake = 14; sound.fx('roar'); sound.play('boss'); input.rumble(0.7, 500); break;
+      case 'boss': fx.shake = 14; sound.fx('roar'); sound.heat = 0; sound.play(`boss-${this.L.boss!.kind}`); input.rumble(0.7, 500); break;
       case 'slam': fx.shake = 17; fx.ring(e.x, e.y, 200, '#ffd9a0', 0.4); fx.puff(e.x, e.y, 16); sound.fx('splat'); input.rumble(0.8, 160); break;
       case 'bosshit': case 'bossdie': {
-        const last = e.k === 'bossdie', col = BOSS[this.L.boss!.kind][1];
+        sound.heat = 1 - (this.S.bossHp - 1) / Math.max(1, this.L.boss!.hp - 1); const last = e.k === 'bossdie', col = BOSS[this.L.boss!.kind][1];
         fx.burst(e.x, e.y, last ? 90 : 28, col, last ? 700 : 420, 260, last ? 14 : 9); fx.ring(e.x, e.y, last ? 320 : 150, '#fff', last ? 0.7 : 0.35); fx.shake = last ? 26 : 15; this.freeze = last ? 0.22 : 0.09; rig.squash(6); sound.fx(last ? 'break' : 'kill'); if (last) { sound.fx('fill'); sound.play(this.L.tune ?? this.L.theme); } input.rumble(1, last ? 600 : 180); break;
       }
       case 'gate': fx.text(this.S.p.x, this.S.p.y - 140, 'The golden brush is free!', '#ffe88a'); sound.fx('gate'); break;
@@ -171,14 +174,14 @@ export class Game {
 
   private hud(g: CanvasRenderingContext2D, hx: number, hy: number, at: (x: number, y: number) => { x: number; y: number }) {
     const { S, L, w, icons } = this, pic = (c: HTMLCanvasElement, x: number, y: number, s: number, on = true) => { g.save(); if (!on) { g.globalAlpha *= 0.3; } g.drawImage(c, x - s / 2, y - s / 2, s, s); g.restore(); };
-    panel(g, 22, 18, 446, 58, 29, 0.5);
+    const x0 = L.crownMove ? 40 : 0; panel(g, 22, 18, 446 + x0, 58, 29, 0.5); if (x0) pic(icons.crown, 366, 46, 46, save.crowns.includes(L.id));
     const beat = 1 + Math.max(0, this.lifeFlash) * 0.25 * Math.abs(Math.sin(this.t * 9)); pic(icons.life, 54, 45, 52 * beat); label(g, `×${save.lives}`, 74, 49, 25, save.lives === 1 ? '#ff9a90' : CREAM, 'left');
     for (let i = 0; i < MAX_HP; i++) pic(icons.tube, 136 + i * 33, 47, 50, i < S.p.hp);
-    this.coins.forEach((c, i) => pic(icons.coin, 254 + i * 37, 47, 42, c)); pic(icons.mint, 376, 47, 36); label(g, `${save.mints}`, 396, 49, 25, CREAM, 'left');
+    this.coins.forEach((c, i) => pic(icons.coin, 254 + i * 37, 47, 42, c)); pic(icons.mint, 376 + x0, 47, 36); label(g, `${save.mints}`, 396 + x0, 49, 25, CREAM, 'left');
     // Polish meter
     const bw = 236, bx = w - bw - 96, f = this.polish, full = S.cleanCount === L.polishTotal; panel(g, bx - 22, 18, bw + 94, 58, 29, 0.5);
     // Level name, centred between the two meters and shrunk to fit on narrow screens
-    const gap = bx - 22 - 468, mid = 468 + gap / 2; g.font = `600 26px ${FONT}`; const nw = g.measureText(L.name).width, size = 26 * Math.min(1, (gap - 60) / nw), pw = nw * size / 26 + 44; panel(g, mid - pw / 2, 24, pw, 46, 23, 0.5); label(g, L.name, mid, 48, size);
+    const gap = bx - 490 - x0, mid = 468 + x0 + gap / 2; g.font = `600 26px ${FONT}`; const nw = g.measureText(L.name).width, size = 26 * Math.min(1, (gap - 60) / nw), pw = nw * size / 26 + 44; panel(g, mid - pw / 2, 24, pw, 46, 23, 0.5); label(g, L.name, mid, 48, size);
     g.save(); g.fillStyle = 'rgba(16,2,12,.55)'; g.beginPath(); g.roundRect(bx, 39, bw, 16, 8); g.fill(); g.clip(); g.fillStyle = 'rgba(214,168,40,.55)'; g.fillRect(bx, 39, bw, 16); const m = g.createLinearGradient(0, 39, 0, 55); m.addColorStop(0, '#ffffff'); m.addColorStop(0.55, '#c9fff6'); m.addColorStop(1, '#3fd9c8'); g.fillStyle = m; g.fillRect(bx, 39, bw * f, 16); g.restore();
     star(g, bx + bw * POLISH_GOAL, 47, 13, f >= POLISH_GOAL); label(g, `${Math.floor(f * 100)}%`, bx + bw + 38, 49, 22, full ? MINT : f >= POLISH_GOAL ? GOLD : CREAM); if (full) pic(icons.gem, bx - 2, 47, 44);
     // Arrows: the nearest unfilled cavity (then the goal) in the molar, and the last bits of grime anywhere.
