@@ -1,6 +1,7 @@
 // Plays every boss fight with a simple player that knows the trick to each and pounces when the boss is stunned.
 // `late` is how slowly that player reacts, in seconds. A player who only stands about must lose hearts and never win.
 import { LEVELS } from '../src/levels/index';
+import { rollerAt, rollerCount, sweepAngle, zipAt } from '../src/level';
 import { BOSS_R, BossState, DT, Ev, newState, step } from '../src/sim';
 
 const stumps = [[7, 7], [-7, 7], [7, -7], [-7, -7]];
@@ -26,6 +27,9 @@ function play(id: string, late: number, idle: boolean, seed: number) {
         else if (B.kind === 'crud') { const open = L.cores.filter((_, i) => !S.filled[i]), c = open.length ? open.reduce((a, q) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? q : a) : null; if (c && b.mood !== 'hurt') { const a = Math.atan2(c.x - p.x, c.z - p.z); void a; if (d < R + 2.6) seek(p.x - dx, p.z - dz); else { const mx = (p.x + c.x) / 2, mz = (p.z + c.z) / 2, m = Math.hypot(mx, mz); if (m < 5.4 && Math.hypot(c.x - p.x, c.z - p.z) > 6) { const k2 = 9.6 / (m || 1); seek(mx * k2, mz * k2); } else pounce(c.x, c.z, 2.6); } } else if (d < 9) seek(p.x - dx, p.z - dz); }
         // Wait on the gum, step off as it hangs overhead
         else { /* Keep running round while it spits */ const g = B.pads.filter((_, i) => !(S.boss!.spent >> i & 1)).reduce((a, q) => Math.hypot(q.x - b.x, q.z - b.z) < Math.hypot(a.x - b.x, a.z - b.z) ? q : a), m = Math.hypot(g.x, g.z); if (b.mood === 'spit') { const a = Math.atan2(p.z, p.x) + 0.5; seek(Math.cos(a) * 11, Math.sin(a) * 11); } else if (b.mood === 'hang' || b.mood === 'dive') seek(p.x + (p.x - b.x || 0.1) * 5 - p.x * 0.4, p.z + (p.z - b.z || 0.1) * 5 - p.z * 0.4); else seek(g.x * (m - 0.5) / m + wx * 0.4, g.z * (m - 0.5) / m + wz * 0.4); }
+        // Hop whatever sweeps or rolls across the floor
+        for (const s of L.sweepers) for (let i = 0; i < s.arms; i++) { const a = sweepAngle(s, S.t + 0.2, i), along = p.x * Math.cos(a) - p.z * Math.sin(a), off = Math.abs(p.z * Math.cos(a) + p.x * Math.sin(a)); if (along > 0 && along < s.len + 0.6 && off < 1.3 && p.grounded) jump = true; }
+        for (const q of L.rollers) for (let i = 0; i < rollerCount(q); i++) { const at = rollerAt(q, S.t + 0.22, i); if (at < 0) continue; const o = zipAt(q, at).p; if (Math.hypot(o[0] - p.x, o[2] - p.z) < 2.4 && p.grounded) jump = true; }
         const now = S.boss!, w = Math.hypot(p.x - now.to[0], p.z - now.to[2]); if (now.wave > 0 && w > now.wave && w - now.wave < 2.2 && p.grounded) jump = true; if (!p.grounded && p.vy > 0) jump = true;
       }
     }

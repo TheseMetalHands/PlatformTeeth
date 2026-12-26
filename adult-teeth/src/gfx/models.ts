@@ -32,7 +32,7 @@ export function lumpy(r: number, seed: number, amp: number, detail = 5, spikes =
 }
 
 export class Foe {
-  root = new THREE.Group(); private turn = new THREE.Group(); private bits: Record<string, THREE.Object3D> = {}; shot?: THREE.Mesh;
+  root = new THREE.Group(); private turn = new THREE.Group(); private bits: Record<string, THREE.Object3D> = {}; shot?: THREE.Mesh; /** Set to 1 when something bounces off the soft top. */ dent = 0;
   constructor(public kind: Enemy['kind'], k: Kit, i: number) {
     const r = this.root, b = this.turn; r.add(b);
     if (kind === 'gunk') {
@@ -46,9 +46,12 @@ export class Foe {
       for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.26, 0.24, -0.12); const f = mesh(ball, wing, [s * 0.33, 0.1, 0], [0.36, 0.19, 0.025], false); f.rotation.z = s * 0.3; w.add(f); b.add(w); this.bits[`w${s}`] = w;
         const an = mesh(new THREE.CapsuleGeometry(0.018, 0.22, 4, 8), k.ink, [s * 0.14, 0.43, 0]); an.rotation.z = -s * 0.5; b.add(an, mesh(ball, k.coral, [s * 0.205, 0.55, 0], 0.045)); for (const z of [-0.12, 0.12]) b.add(mesh(new THREE.CapsuleGeometry(0.02, 0.1, 4, 8), k.ink, [s * 0.18, -0.4, z])); }
     } else if (kind === 'crust') {
-      b.add(mesh(lumpy(0.44, i + 2, 0.04, 6), k.tartar, [0, 0.36, 0], [1.15, 0.85, 1])); const cone = new THREE.ConeGeometry(0.13, 0.42, 7);
-      for (let j = 0; j < 13; j++) { const a = j * 2.4, el = 0.25 + (j / 13) * 1.25, d = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el) - 0.15).normalize(); const c = mesh(cone, k.tartar, [d.x * 0.47, 0.36 + d.y * 0.42, d.z * 0.42], 0.75 + h1(j) * 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); b.add(c); }
-      b.add(mesh(ball, k.ink, [0, 0.3, 0.37], [0.3, 0.13, 0.1], false)); for (const s of [-1, 1]) { const g = mesh(ball, eyeGlow(0xffb428), [s * 0.13, 0.31, 0.46], [0.062, 0.05, 0.03], false); g.rotation.z = -s * 0.4; b.add(g); }
+      // Armour and spikes all round the sides, and a big soft jelly top that asks to be slammed
+      b.add(mesh(lumpy(0.46, i + 2, 0.035, 6), k.tartar, [0, 0.3, 0], [1.2, 0.66, 1.08])); const cone = new THREE.ConeGeometry(0.115, 0.46, 7), N = 11;
+      for (let j = 0; j < N; j++) { const a = (j + 0.5) / N * Math.PI * 2 + Math.PI / 2, d = new THREE.Vector3(Math.cos(a), -0.05 + (j % 2) * 0.16, Math.sin(a)).normalize(), c = mesh(cone, k.tartar, [d.x * 0.6, 0.31 + (j % 2) * 0.05, d.z * 0.54], 0.85 + h1(j) * 0.35); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); b.add(c); }
+      const rim = mesh(new THREE.TorusGeometry(0.4, 0.085, 12, 36), k.tartar, [0, 0.5, 0], [1.06, 0.98, 1]); rim.rotation.x = Math.PI / 2; const soft = new THREE.Group(), jelly = dress(gloss(0xff4f93, 0.08, { clearcoat: 1 }), { color: 'float r=length(vOp.xz); float w=fwidth(r)+.004; float ring=smoothstep(.30-w,.30+w,r)*(1.-smoothstep(.52-w,.52+w,r)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.86,.90),max(ring,1.-smoothstep(.13-w,.13+w,r))*step(0.,vOp.y));', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.22+.5*pow(1.-ndv,2.));' });
+      soft.position.y = 0.5; soft.add(mesh(ball, jelly, [0, 0, 0], [0.38, 0.33, 0.36])); b.add(rim, soft); this.bits.soft = soft;
+      b.add(mesh(ball, k.ink, [0, 0.27, 0.42], [0.3, 0.12, 0.1], false)); for (const s of [-1, 1]) { const g = mesh(ball, eyeGlow(0xffb428), [s * 0.13, 0.28, 0.51], [0.062, 0.05, 0.03], false); g.rotation.z = -s * 0.4; b.add(g); }
       for (const s of [-1, 1]) for (const z of [-0.15, 0.2]) b.add(mesh(ball, k.tartar, [s * 0.3, 0.05, z], [0.12, 0.08, 0.13]));
     } else if (kind === 'bean') {
       const m = dress(gloss(0x4a2410, 0.3), { color: 'diffuseColor.rgb*=mix(vec3(.55,.5,.5),vec3(1.5,1.35,1.1),fbm(vOp*3.)); float s=vOp.x+sin(vOp.y*3.2)*.10; diffuseColor.rgb*=mix(.22,1.,smoothstep(.03,.12,abs(s)+step(0.,-vOp.z)*0.));', bump: '-(1.-smoothstep(0.,.16,abs(vOp.x+sin(vOp.y*3.2)*.10)))*.09', glow: 'totalEmissiveRadiance+=diffuseColor.rgb*(.2+.6*pow(1.-ndv,2.));' });
@@ -67,7 +70,7 @@ export class Foe {
     this.root.position.set(q.x, q.y, q.z); const d = Math.atan2(Math.sin(yaw - this.turn.rotation.y), Math.cos(yaw - this.turn.rotation.y)); this.turn.rotation.y += d * Math.min(1, dt * 9 + 0.001); const { kind, turn, bits } = this;
     if (kind === 'gunk') { const w = Math.sin(t * 9) * 0.07; turn.scale.set(1 + w, 1 - w, 1 + w); }
     if (kind === 'bug') { turn.rotation.z = Math.sin(t * 5) * 0.08; for (const s of [-1, 1]) bits[`w${s}`].rotation.z = s * Math.sin(t * 50) * 0.55; }
-    if (kind === 'crust') turn.rotation.z = Math.sin(t * 7) * 0.05;
+    if (kind === 'crust') { turn.rotation.z = Math.sin(t * 7) * 0.05; this.dent = Math.max(0, this.dent - dt * 2.4); const w = Math.sin(t * 7 + 1) * 0.05 + Math.sin(this.dent * 22) * this.dent * 0.35 + this.dent * 0.3; bits.soft.scale.set(1 + w * 0.6, 1 - w, 1 + w * 0.6); }
     if (kind === 'sour') bits.head.scale.set(1 + puff * 0.18, 1 - puff * 0.12, 1 + puff * 0.18);
     if (kind === 'bean') {
       const rolling = mode === 2; bits.roll.rotation.x = rolling ? bits.roll.rotation.x + dt * 24 : 0; bits.face.visible = !rolling; for (const s of [-1, 1]) { bits[`f${s}`].visible = !rolling; bits[`f${s}`].position.z = 0.05 + Math.sin(t * (mode === 1 ? 40 : 10) + s) * 0.12; }

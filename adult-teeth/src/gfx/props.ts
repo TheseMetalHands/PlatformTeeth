@@ -31,7 +31,6 @@ export class Props {
     for (const c of L.crumbles) { const o = new THREE.Group(); o.add(mesh(new RoundedBoxGeometry(c.h[0] * 2, 0.4, c.h[2] * 2, 5, 0.12), k.biscuit)); for (let i = 0; i < 9; i++) o.add(mesh(ball, k.biscuit, [c.h[0] * (h1(i + c.c[0]) * 1.6 - 0.8), 0.19, c.h[2] * (h1(i * 5 + 1) * 1.6 - 0.8)], [0.075, 0.035, 0.075])); this.crumbles.push(put(o, ...c.c, c.yaw)); }
     for (const w of L.woods) put(mesh(new RoundedBoxGeometry(w.h[0] * 2, 0.36, w.h[2] * 2, 5, 0.16), k.wood), ...w.c, w.yaw);
     for (const p of L.plugs) this.plugs.push(put(p.by === 'splat' ? this.tartar(p) : p.by === 'shot' ? this.gum(p) : this.rock(p), ...p.c, p.yaw));
-    for (const p of L.panes) { const m = gloss(0xffd9ec, 0.04, { transparent: true, opacity: 0.22, depthWrite: false }), o = mesh(new RoundedBoxGeometry(p.h[0] * 2, p.h[1] * 2, p.h[2] * 2, 3, 0.1), m, [0, 0, 0], 1, false), g = new THREE.Group(); g.add(o); for (const s of [-1, 1]) g.add(mesh(new THREE.CapsuleGeometry(0.16, p.h[0] * 2, 6, 12), k.gold, [0, 0, s * p.h[2]]), mesh(new THREE.CapsuleGeometry(0.16, p.h[2] * 2, 6, 12), k.gold, [s * p.h[0], 0, 0])); g.children.forEach((c, i) => { if (i) c.rotation.set(i % 2 ? 0 : Math.PI / 2, 0, i % 2 ? Math.PI / 2 : 0); }); put(g, ...p.c, p.yaw); }
     for (const b of L.bubbles) { const m = film(); this.films.push(m); this.bubbles.push(put(mesh(new THREE.SphereGeometry(b.r, 36, 24), m, [0, 0, 0], 1, false), b.x, b.y, b.z)); }
     for (const b of L.brushes) { const { g, tuft } = brushPad(k); this.brushes.push(tuft); put(g, b.x, b.y, b.z); }
     for (const s of L.spikes) { const o = new THREE.Group(); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = Math.sqrt(i / 16) * s.r, h = 0.7 + h1(i + s.x) * 0.5, c = mesh(new THREE.ConeGeometry(0.17, 1, 6), k.pinkGlass, [Math.cos(a) * r, h * 0.42, Math.sin(a) * r], [1, h, 1]); c.rotation.set(Math.sin(a) * r * 0.35, 0, -Math.cos(a) * r * 0.35); o.add(c); } put(o, s.x, s.y, s.z); }
@@ -64,11 +63,13 @@ export class Props {
   }
   /** Dark rock with glowing cracks, for the mega splat. */
   private rock(p: Plug) {
-    const o = new THREE.Group(), [a, b, c] = p.h, m = dress(gloss(0x4a3d5c, 0.72), { color: 'diffuseColor.rgb*=.6+.8*fbm(vOp*1.8);', bump: 'fbm(vOp*3.)*.16', glow: 'float cr=abs(fbm(vOp*1.15+3.)-.5); float hot=1.-smoothstep(.0,.035,cr); totalEmissiveRadiance+=vec3(.62,.22,1.)*hot*1.5;' }), nx = Math.max(1, Math.round(a / 0.8)), ny = Math.max(2, Math.round(b / 0.7)), nz = Math.max(1, Math.round(c / 0.8));
+    const o = new THREE.Group(), [a, b, c] = p.h, m = dress(gloss(0x4a3d5c, 0.72), { color: 'diffuseColor.rgb*=.6+.8*fbm(vOp*1.8);', bump: 'fbm(vOp*3.)*.16', glow: 'float cr=abs(fbm(vOp*1.15+3.)-.5); float hot=1.-smoothstep(.0,.035,cr); totalEmissiveRadiance+=vec3(.62,.22,1.)*hot*1.5;' }), nx = Math.max(1, Math.round(a / 0.7)), ny = Math.max(2, Math.round(b / 0.7)), nz = Math.max(1, Math.round(c / 0.7));
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let l = 0; l < nz; l++) { const q = mesh(new THREE.DodecahedronGeometry(1, 0), m, [-a + (i + 0.5) * a * 2 / nx, -b + (j + 0.5) * b * 2 / ny, -c + (l + 0.5) * c * 2 / nz], [a / nx * 1.22, b / ny * 1.22, c / nz * 1.22]); q.rotation.set(h1(i + j * 3) * 0.5, h1(j + l * 5) * 0.6, h1(l + i * 7) * 0.5); o.add(q); }
     return o;
   }
 
+  /** Something bounced off the soft top of an armoured enemy. */
+  dent(i: number) { this.foes[i].dent = 1; }
   update(S: State, t: number, dt: number, brushHit: number[], hx: number, hy: number, hz: number) {
     const { L } = this, close = (o: { x: number; y: number; z: number }, r = 60) => Math.abs(o.x - hx) < r && Math.abs(o.z - hz) < r; for (const f of this.films) f.uniforms.uT.value = t; (this.rays.material as THREE.ShaderMaterial).uniforms.uT.value = t;
     this.foes.forEach((f, i) => { const e = L.enemies[i], b = S.beans[i], q = b ?? enemyPos(e, S.t); f.root.visible = !S.killed[i] && close(q); if (!f.root.visible) return; const every = spitEvery(L), u = (S.t + e.phase * every) % every, puff = u > every - 0.4 ? (u - every + 0.4) / 0.4 : u < 0.15 ? 1 - u / 0.15 : 0; f.update(t, q, b ? Math.atan2(b.fx, b.fz) : e.kind === 'sour' ? S.aim[i] : Math.atan2((q as { fx: number }).fx, (q as { fz: number }).fz), dt, b?.mode ?? 0, puff); });

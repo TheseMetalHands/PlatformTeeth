@@ -15,6 +15,7 @@ import { Plaque, buildTooth } from './tooth';
 import { World, crystals } from './world';
 
 export class Stage {
+  dent(i: number) { this.props.dent(i); }
   scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(50, 1.6, 0.15, 420); hero = new Hero(); private plaque: Plaque; private props: Props; private bits = new Particles(); private sun: THREE.DirectionalLight; private rim: THREE.DirectionalLight; private hemi: THREE.HemisphereLight; private lamp = new THREE.PointLight(0xffe2c0, 0, 17, 1.3); private pano: THREE.WebGLRenderTarget; private dark = 0; private spot: THREE.Mesh; private mood; private world: World; private time = { value: 0 }; private tone: { haze: THREE.Color; low: THREE.Color; shade: THREE.Color; light: THREE.Color }; private zoom = 0; private boss?: BossModel;
 
   constructor(private L: Level, private engine: Engine, behind: Mouth) {

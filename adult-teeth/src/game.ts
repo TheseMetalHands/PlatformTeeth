@@ -70,7 +70,8 @@ export class Game {
       case 'splatstart': sound.fx('splatstart'); break;
       case 'splat': this.used(WAVE); hero.squash(-11); fx.ring(x, y, z, 3.2); fx.burst(x, y + 0.2, z, 20, PASTE, 7, 4, 0.17); fx.shake = 0.9; this.freeze = 0.035; sound.fx('splat'); input.rumble(0.7, 130); break;
       case 'bounce': { hero.squash(6); fx.puff(x, y + 0.6, z, 8); sound.fx('bounce'); const i = this.L.brushes.findIndex(b => b.x === x && b.z === z); if (i >= 0) this.brushHit[i] = this.t; break; }
-      case 'clang': fx.sparkle(x, y, z, 6, 0.9, '#ffe0a0'); fx.shake = 0.6; sound.fx('clang'); break;
+      case 'clang': fx.sparkle(x, y, z, 6, 0.9, '#ffe0a0'); fx.shake = 0.6; sound.fx('clang'); if (!this.L.boss && this.t - this.dudAt > 3) { this.dudAt = this.t; fx.text(x, y + 1.5, z, 'Spiky sides! Slam it from above', '#ffe0a0'); } break;
+      case 'squish': this.stage.dent(e.i); hero.squash(6); fx.ring(x, y, z, 1.1, '#ff9ac4', 0.25); sound.fx('squish'); if (this.t - this.dudAt > 3) { this.dudAt = this.t; fx.text(x, y + 1.6, z, 'Slam it harder!', '#ffc0da'); } break;
       case 'grab': hero.squash(2); sound.fx('grab'); break;
       case 'spit': case 'rev': sound.fx(e.k); break;
       case 'kill': { const col = { gunk: ['#c9c23c', '#a49a26'], bug: ['#ff9ed0', '#fff'], crust: ['#a5714a', '#d9a873'], sour: ['#ffd93b', '#d6f04a'], bean: ['#6b3a1c', '#b87a45'] }[this.L.enemies[e.i].kind]; fx.burst(x, y, z, 18, col, 6, 3, 0.17); fx.ring(x, y, z, 1.6, '#fff', 0.25); fx.sparkle(x, y, z, 6, 1.4); this.freeze = 0.05; fx.shake = Math.max(fx.shake, 0.55); hero.squash(4); sound.fx('kill'); input.rumble(0.4, 80); break; }
@@ -93,6 +94,7 @@ export class Game {
       case 'thud': fx.ring(x, y, z, 4, BOSS_COLS[this.L.boss!.kind].flash); fx.burst(x, y + 0.2, z, 26, BOSS_COLS[this.L.boss!.kind].bits, 8, 3, 0.18); fx.shake = 1.1; sound.fx('thud'); input.rumble(0.8, 200); break;
       case 'stun': fx.burst(x, y + 2, z, 26, ['#ffe0a0', ...BOSS_COLS[this.L.boss!.kind].bits], 8, 3, 0.16); fx.shake = 1.1; sound.fx('stun'); input.rumble(0.6, 200); break;
       case 'bosshit': case 'bossdie': { const last = e.k === 'bossdie'; hero.squash(-8); fx.burst(x, y + 1.6, z, last ? 90 : 40, [...PASTE, ...BOSS_COLS[this.L.boss!.kind].bits], last ? 13 : 9, 6, last ? 0.3 : 0.22); fx.ring(x, y, z, last ? 9 : 5, '#b8fff6', 0.6); fx.sparkle(x, y + 2, z, last ? 40 : 18, 5); fx.shake = 1.4; this.freeze = last ? 0.25 : 0.12; sound.fx(e.k); input.rumble(1, last ? 700 : 300); if (last) sound.play(this.L.look); else sound.heat = 1 - this.S.boss!.hp / this.L.boss!.hp; break; }
+      case 'cough': fx.burst(x, y + 0.5, z, 26, ['#fff', '#b679e6', '#5a2a80'], 7, 5, 0.18); fx.text(x, y + 2.6, z, 'He coughed it clear!', '#e0b8ff'); sound.fx('break'); break;
       case 'drain': fx.text(x, y + 3.6, z, 'The coffee is draining away', '#ffd9a0'); sound.fx('soda'); break;
       case 'goal': fx.sparkle(x, y + 1.4, z, 40, 4.6, '#ffe88a'); fx.ring(x, y, z, 5, '#fff', 0.6); fx.burst(x, y + 1.4, z, 44, [...PASTE, '#ffcf3a'], 10, 6, 0.18, 14); sound.fx('goal'); input.rumble(0.5, 400); break;
     }

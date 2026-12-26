@@ -34,7 +34,7 @@ export interface Level {
   id: string; name: string; tooth: string; theme: Theme; look: Look; blurb: string; par: number;
   field: Field; floorY: number; killY: number; mesh: ToothMesh;
   start: At & { yaw: number }; goal: At;
-  zips: Zip[]; movers: Mover[]; crumbles: Block[]; plugs: Plug[]; woods: Block[]; ices: Block[]; /** Sugar-glass roofs: solid, but the camera sees straight through. */ panes: Block[]; sweepers: Sweeper[]; rollers: Roller[]; hammers: Hammer[]; winds: Wind[]; bubbles: (At & { r: number })[]; brushes: (At & { power: number })[];
+  zips: Zip[]; movers: Mover[]; crumbles: Block[]; plugs: Plug[]; woods: Block[]; ices: Block[];  sweepers: Sweeper[]; rollers: Roller[]; hammers: Hammer[]; winds: Wind[]; bubbles: (At & { r: number })[]; brushes: (At & { power: number })[];
   spikes: (At & { r: number })[]; pools: Pool[]; flood: { from: number; to: number; speed: number; /** Height that sets it off, unless reaching a certain cup does. */ trigger: number; cup?: number } | null;
   enemies: Enemy[]; pickups: Pickup[]; checkpoints: At[]; cores: At[]; hints: Hint[]; guides: Guide[]; boss: Boss | null;
   /** 0 at the first tooth to 1 at the last: how quick everything is. */ tough: number;
@@ -67,7 +67,7 @@ type Meta = Pick<Level, 'id' | 'name' | 'tooth' | 'theme' | 'blurb' | 'par'> & {
 const measure = (pts: V3[]) => { const at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2])); return at; };
 export class Builder {
   f = new Field(); private patches: Patch[] = []; private s: At & { yaw: number } = { x: 0, y: 0, z: 0, yaw: 0 }; private g: At = { x: 0, y: 0, z: 0 };
-  private l = { zips: [] as Zip[], movers: [] as Mover[], crumbles: [] as Block[], plugs: [] as Plug[], woods: [] as Block[], ices: [] as Block[], panes: [] as Block[], sweepers: [] as Sweeper[], rollers: [] as Roller[], hammers: [] as Hammer[], winds: [] as Wind[], bubbles: [] as Level['bubbles'], brushes: [] as Level['brushes'], spikes: [] as Level['spikes'], pools: [] as Pool[], enemies: [] as Enemy[], pickups: [] as Pickup[], checkpoints: [] as At[], cores: [] as At[], hints: [] as Hint[], guides: [] as Guide[] };
+  private l = { zips: [] as Zip[], movers: [] as Mover[], crumbles: [] as Block[], plugs: [] as Plug[], woods: [] as Block[], ices: [] as Block[], sweepers: [] as Sweeper[], rollers: [] as Roller[], hammers: [] as Hammer[], winds: [] as Wind[], bubbles: [] as Level['bubbles'], brushes: [] as Level['brushes'], spikes: [] as Level['spikes'], pools: [] as Pool[], enemies: [] as Enemy[], pickups: [] as Pickup[], checkpoints: [] as At[], cores: [] as At[], hints: [] as Hint[], guides: [] as Guide[] };
   private flooded: Level['flood'] = null; private foeBoss: Boss | null = null;
   constructor(private floorY: number, private killY: number, /** Scales every patch of plaque. */ private filth = 1) {}
 
@@ -132,11 +132,14 @@ export class Builder {
 
   /** An islet far off on its own, with a crown on it. */
   islet(x: number, y: number, z: number, need: number, r = 2) { this.f.drum(x, z, this.floorY, y, r + 1, r, 0.6); return this.crown(x, y, z, need); }
-  /** A walled court with a sugar-glass roof. The only way in is the door on the near side, sealed with `by`. `yaw` is the way in. */
-  vault(x: number, y: number, z: number, yaw: number, by: 'shot' | 'mega', r = 4.4) {
-    const g = this.f, s = Math.sin(yaw), c = Math.cos(yaw), t = 1.3; g.box([x, y + 1, z], [r + t, 4.2, r + t], 0.7, yaw, { k: 0.5 }).box([x, y + 5, z], [r, 5, r], 0.5, yaw, { carve: true, k: 0.2 }).box([x - s * (r + t / 2), y + 1.6, z - c * (r + t / 2)], [1.7, 1.6, 2.2], 0.3, yaw, { carve: true, k: 0.2 });
-    this.l.panes.push({ c: [x, y + 5.25, z], h: [r + 0.7, 0.16, r + 0.7], yaw }); return this.plug(x - s * (r + t / 2), y + 3.25, z - c * (r + t / 2), 1.72, 0.55, 1.65, by, yaw);
-  }
+  /** Closes off a cavity, the goal or a coin with a lump that only one move clears: gum for the paste shot, cracked rock for the mega splat. */
+  seal(x: number, y: number, z: number, by: 'shot' | 'mega', half = 2, hy = 1.4) { const g = this.on(x, y, z).y; return this.plug(x, g + hy * 2 - 0.15, z, half, half, hy, by); }
+  /** Seals the golden brush, which pokes out of the top. */
+  sealGoal(by: 'shot' | 'mega', half = 2.3) { const g = this.g; return this.seal(g.x, g.y, g.z, by, half, 1.5); }
+  /** A crown sealed in a lump on a little pillar of its own. */
+  lonely(x: number, y: number, z: number, by: 'shot' | 'mega') { this.f.drum(x, z, this.floorY, y, 3.4, 2.5, 0.6); return this.caged(x, y, z, by); }
+  /** Views set here win over ones set later. */
+  guideFirst(...a: Parameters<Builder['guide']>) { this.guide(...a); this.l.guides.unshift(this.l.guides.pop()!); return this; }
 
   /** Moves platforms clear of the tooth, so nothing hangs out of a wall. Sheets of ice lying flat on the ground stay put, and lids stay in their shafts. */
   private settle() {
@@ -154,6 +157,7 @@ export class Builder {
     for (const [name, list] of [['wood', l.woods], ['ice', l.ices], ['biscuit', l.crumbles]] as const) for (const b of list) { const g = clear(name, b, [b.c]); bring(b.c, b.h, g); b.c = [b.c[0] + g[0], b.c[1] + g[1], b.c[2] + g[2]]; if (far(g) > 2.6) stuck.push(`${name} moved ${far(g).toFixed(1)} from ${b.c.map(v => v.toFixed(1)).join(' ')}`); }
     // Everything on one wheel moves together
     const done = new Set<Mover>(); for (const m of l.movers) { if (done.has(m)) continue; const crew = m.wheel ? l.movers.filter(o => o.wheel && o.period === m.period && o.c.every((v, i) => v === m.c[i])) : [m]; crew.forEach(o => done.add(o)); const at = Array.from({ length: 28 }, (_, i) => moverPos({ ...m, phase: 0 }, i / 28 * m.period * (m.wheel ? 1 : 0.5))), g = clear(m.wheel ? 'wheel' : 'cotton roll', m, at); for (const o of crew) { o.c = [o.c[0] + g[0], o.c[1] + g[1], o.c[2] + g[2]]; o.to = [o.to[0] + g[0], o.to[1] + g[1], o.to[2] + g[2]]; } if (far(g) > 2.6) stuck.push(`${m.wheel ? 'wheel' : 'cotton roll'} moved ${far(g).toFixed(1)} from ${m.c.map(v => v.toFixed(1)).join(' ')}`); }
+    for (const [list, room] of [[l.pickups, () => 0.45], [l.bubbles, (b: { r?: number }) => b.r!]] as [(At & { r?: number })[], (b: { r?: number }) => number][]) for (const p of list) for (let i = 0; i < 12; i++) { const d = f.dist(p.x, p.y, p.z), k = room(p) - d; if (k <= 0) break; f.normal(p.x, p.y, p.z, n); p.x += n[0] * (k + 0.02); p.y += n[1] * (k + 0.02); p.z += n[2] * (k + 0.02); }
     return stuck;
   }
 

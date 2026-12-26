@@ -158,6 +158,7 @@ export class Sound {
       case 'splatjump': S(200, 900, 0.28); S(300, 1350, 0.25, 'triangle', 0.2, 0.03); break;
       case 'land': Z(0.07, 420, 0.3); break;
       case 'dash': Z(0.2, 900, 0.55, 3200); S(500, 240, 0.16, 'triangle', 0.2); break;
+      case 'squish': S(260, 90, 0.12, 'sine', 0.5); S(120, 420, 0.2, 'sine', 0.4, 0.07); Z(0.08, 500, 0.3, 250); break;
       case 'spin': Z(0.22, 700, 0.5, 2600); S(300, 760, 0.12, 'triangle', 0.22); S(760, 340, 0.14, 'triangle', 0.18, 0.11); break;
       case 'splatstart': S(700, 420, 0.1, 'triangle', 0.25); break;
       case 'splat': S(170, 42, 0.26, 'sine', 0.9); Z(0.2, 700, 0.6, 200); break;

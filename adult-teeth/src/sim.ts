@@ -30,7 +30,7 @@ export interface Shot { x: number; y: number; z: number; vx: number; vy: number;
 export interface Bean { x: number; y: number; z: number; mode: number; t: number; fx: number; fz: number; }
 /** asleep, roaring, taking aim, charging, stunned, skidding, crouching, in the air, landed, spitting, hurt, gone; and for the drill: hovering, about to dive, diving, pulling out */
 export type Mood = 'sleep' | 'roar' | 'aim' | 'charge' | 'dizzy' | 'skid' | 'crouch' | 'leap' | 'thud' | 'spit' | 'hurt' | 'gone' | 'stalk' | 'hang' | 'dive' | 'rise';
-export interface BossState { /** Bounces so far. */ hits: number; /** Gum used up, as bits. */ spent: number; x: number; y: number; z: number; fx: number; fz: number; mood: Mood; t: number; hp: number; turn: number; /** Where a leap began and will end. */ from: V3; to: V3; /** Radius of the shock wave from `to`, or 0. */ wave: number; }
+export interface BossState { /** Bounces so far. */ hits: number; /** Gum used up, as bits. */ spent: number; x: number; y: number; z: number; fx: number; fz: number; mood: Mood; t: number; hp: number; turn: number; /** Where a leap began and will end. */ from: V3; to: V3; /** Radius of the shock wave from `to`, or 0. */ wave: number; /** Vents plugged when last counted, and until one is coughed clear. */ plugged: number; cough: number; }
 /** A blob of paste in flight. */
 export interface Blob3 { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; }
 export interface State {
@@ -39,8 +39,8 @@ export interface State {
   checkpoint: number; faints: number; safe: V3; floodOn: boolean; floodDone: boolean; floodY: number; done: boolean; boss: BossState | null;
 }
 export type Ev =
-  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'gate' | 'splatjump' | 'spin' | 'glide' | 'clang' | 'spit' | 'rev' | 'roar' | 'thud' | 'stun' | 'bosshit' | 'bossdie' | 'double' | 'dash2' | 'shoot' | 'blob' | 'bonk' | 'wallop'; x: number; y: number; z: number; v?: number }
-  | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'break' | 'dud'; x: number; y: number; z: number; i: number }
+  | { k: 'jump' | 'land' | 'dash' | 'walljump' | 'splatstart' | 'splat' | 'hurt' | 'die' | 'respawn' | 'grab' | 'bounce' | 'goal' | 'soda' | 'drain' | 'cough' | 'gate' | 'splatjump' | 'spin' | 'glide' | 'clang' | 'spit' | 'rev' | 'roar' | 'thud' | 'stun' | 'bosshit' | 'bossdie' | 'double' | 'dash2' | 'shoot' | 'blob' | 'bonk' | 'wallop'; x: number; y: number; z: number; v?: number }
+  | { k: 'kill' | 'pickup' | 'pop' | 'crumble' | 'fill' | 'checkpoint' | 'break' | 'dud' | 'squish'; x: number; y: number; z: number; i: number }
   | { k: 'clean'; x: number; y: number; z: number; ids: number[] };
 
 export function newState(L: Level, moves = 0): State {
@@ -52,7 +52,7 @@ export function newState(L: Level, moves = 0): State {
     checkpoint: -1, faints: 0, safe: [s.x, s.y, s.z], floodOn: false, floodDone: false, floodY: L.flood ? L.flood.from : -1e3, done: false, boss: L.boss ? wake(L.boss) : null,
   };
 }
-const wake = (b: Boss): BossState => ({ x: b.x, y: b.y, z: b.z, fx: 0, fz: 1, mood: 'sleep', t: 0, hp: b.hp, turn: 0, from: [0, 0, 0], to: [0, 0, 0], wave: 0, hits: 0, spent: 0 });
+const wake = (b: Boss): BossState => ({ x: b.x, y: b.y, z: b.z, fx: 0, fz: 1, mood: 'sleep', t: 0, hp: b.hp, turn: 0, from: [0, 0, 0], to: [0, 0, 0], wave: 0, hits: 0, spent: 0, plugged: 0, cough: 0 });
 export const gateOpen = (S: State) => S.filled.every(Boolean) && (!S.boss || S.boss.hp <= 0);
 export const crumbleSolid = (S: State, i: number) => { const a = S.t - S.crumbles[i]; return a < CRUMBLE_HOLD || a > CRUMBLE_BACK; };
 /** Seconds between a lemon's shots. */
@@ -60,11 +60,11 @@ export const spitEvery = (L: Level) => 2.4 - 0.8 * L.tough;
 export const bubbleReady = (S: State, i: number) => S.t - S.bubbles[i] > BUBBLE_BACK;
 
 // --- The world as the hero feels it: the tooth plus everything that moves or breaks.
-interface Solid { b: Block; c: V3; kind: 'mover' | 'crumble' | 'plug' | 'wood' | 'ice' | 'pane'; i: number; }
+interface Solid { b: Block; c: V3; kind: 'mover' | 'crumble' | 'plug' | 'wood' | 'ice'; i: number; }
 let near: Solid[] = [];
 function gather(L: Level, S: State) {
   const p = S.p; near = []; const add = (b: Block, c: V3, kind: Solid['kind'], i: number) => { const r = Math.max(b.h[0], b.h[2]) + 4; if (Math.abs(c[0] - p.x) < r && Math.abs(c[2] - p.z) < r && Math.abs(c[1] - p.y) < 5) near.push({ b, c, kind, i }); };
-  L.movers.forEach((m, i) => add(m, moverPos(m, S.t), 'mover', i)); L.crumbles.forEach((b, i) => { if (crumbleSolid(S, i)) add(b, b.c, 'crumble', i); }); L.plugs.forEach((b, i) => { if (!S.broken[i]) add(b, b.c, 'plug', i); }); L.woods.forEach((b, i) => add(b, b.c, 'wood', i)); L.ices.forEach((b, i) => add(b, b.c, 'ice', i)); L.panes.forEach((b, i) => add(b, b.c, 'pane', i));
+  L.movers.forEach((m, i) => add(m, moverPos(m, S.t), 'mover', i)); L.crumbles.forEach((b, i) => { if (crumbleSolid(S, i)) add(b, b.c, 'crumble', i); }); L.plugs.forEach((b, i) => { if (!S.broken[i]) add(b, b.c, 'plug', i); }); L.woods.forEach((b, i) => add(b, b.c, 'wood', i)); L.ices.forEach((b, i) => add(b, b.c, 'ice', i));
 }
 function blockDist(s: Solid, x: number, y: number, z: number) {
   const { b, c } = s, r = 0.15, cs = Math.cos(b.yaw), sn = Math.sin(b.yaw), dx = x - c[0], dz = z - c[2], a = Math.abs(dx * cs - dz * sn) - b.h[0] + r, e = Math.abs(y - c[1]) - b.h[1] + r, d = Math.abs(dx * sn + dz * cs) - b.h[2] + r;
@@ -240,7 +240,8 @@ function foes(L: Level, S: State, c: Controls, ev: Ev[]) {
     }
     const ey = e.kind === 'bug' ? q.y : q.y + 0.42; if (d > 0.88 || Math.abs(ey - my) > 0.95) return;
     if (p.splat === 2) { kill(S, ev, i, q); return; }
-    if (e.kind === 'crust') { if (p.dashT > 0) { p.dashT = 0; p.vx = dx / (d || 1) * 9; p.vz = dz / (d || 1) * 9; p.vy = 8; p.lock = 0.2; ev.push({ k: 'clang', x: q.x, y: ey, z: q.z }); return; } }
+    if (e.kind === 'crust') { if (p.dashT > 0) { p.dashT = 0; p.vx = dx / (d || 1) * 9; p.vz = dz / (d || 1) * 9; p.vy = 8; p.lock = 0.2; ev.push({ k: 'clang', x: q.x, y: ey, z: q.z }); return; } // Its top is soft: an ordinary jump only bounces off, a slam goes through
+      if (p.vy < -0.5 && p.y > ey - 0.2) { p.vy = c.jump ? 15.5 : 11.5; p.cut = false; fresh(p); p.gliding = false; p.glide = GLIDE_TIME; ev.push({ k: 'squish', i, x: q.x, y: q.y + 0.9, z: q.z }); return; } }
     else { if (p.dashT > 0) { kill(S, ev, i, q); fresh(p); return; } if (p.vy < -0.5 && p.y > ey - 0.25) { kill(S, ev, i, q); p.vy = c.jump ? 16.8 : 11.5; p.cut = false; fresh(p); p.gliding = false; p.glide = GLIDE_TIME; return; } }
     if (p.zip < 0 && p.spinT <= 0) hurt(S, ev, dx / (d || 1), dz / (d || 1));
   });
@@ -260,13 +261,15 @@ const ROUTINES: Record<BossKind, Mood[][]> = {
   // Never leaves the middle, and only the vents it breathes through can hurt it.
   crud: [['spit', 'crouch'], ['spit', 'crouch', 'crouch'], ['crouch', 'spit', 'crouch', 'crouch']],
   // Hovers overhead, then dives. Gum holds it fast.
-  drill: [['stalk'], ['spit', 'stalk'], ['spit', 'stalk', 'spit', 'stalk']],
+  drill: [['stalk', 'spit'], ['stalk', 'stalk', 'spit'], ['stalk', 'stalk', 'spit', 'stalk']],
 };
-export const BOSS_R: Record<BossKind, number> = { roast: 1.55, gob: 1.65, crud: 2.3, drill: 1.2 }, AIM = [0.95, 0.8, 0.65], RUSH = [12.5, 14, 15.5], LEAP = 0.95, DIZZY = 4.4, HOVER = 7.5, STALK = [2.3, 2.2, 2.4];
+export const BOSS_R: Record<BossKind, number> = { roast: 1.55, gob: 1.65, crud: 2.3, drill: 1.2 }, AIM = [0.95, 0.8, 0.65], RUSH = [12.5, 14, 15.5], LEAP = 0.95, DIZZY = 4.4, HOVER = 7.5, STALK = [2.2, 2, 1.8], WAVE_SPEED: Record<BossKind, number> = { roast: 9.5, gob: 10, crud: 12, drill: 12.5 }, /** How long a vent stays plugged before he coughs it clear. */ CLOG = [11, 9, 7.5];
 function fight(L: Level, B: Boss, S: State, b: BossState, c: Controls, ev: Ev[]) {
   if (b.mood === 'gone') return; const p = S.p, R0 = BOSS_R[B.kind], dx = p.x - b.x, dz = p.z - b.z, d = hyp(dx, dz) || 1, rage = Math.min(2, B.hp - b.hp), at = (k: Ev['k']) => ev.push({ k, x: b.x, y: b.y, z: b.z } as Ev), be = (m: Mood) => { b.mood = m; b.t = 0; }; b.t += DT;
   const next = () => { if (B.kind === 'crud' && b.mood === 'dizzy') S.filled.fill(0); const r = ROUTINES[B.kind][rage]; be(r[b.turn++ % r.length]); if (b.mood === 'aim' || b.mood === 'stalk') at('rev'); b.hits = 0; }, face = () => { b.fx = dx / d; b.fz = dz / d; };
-  if (b.wave > 0) { const was = b.wave; b.wave += 9.5 * DT; const q = hyp(p.x - b.to[0], p.z - b.to[2]); if (p.dead <= 0 && p.zip < 0 && q > was - 0.35 && q < b.wave + 0.35 && p.y < B.y + 0.55 && p.y > B.y - 1) hurt(S, ev, (p.x - b.to[0]) / (q || 1), (p.z - b.to[2]) / (q || 1)); if (b.wave > B.r + 2) b.wave = 0; }
+  if (b.wave > 0) { const was = b.wave; b.wave += WAVE_SPEED[B.kind] * DT; const q = hyp(p.x - b.to[0], p.z - b.to[2]); if (p.dead <= 0 && p.zip < 0 && q > was - 0.35 && q < b.wave + 0.35 && p.y < B.y + 0.55 && p.y > B.y - 1) hurt(S, ev, (p.x - b.to[0]) / (q || 1), (p.z - b.to[2]) / (q || 1)); if (b.wave > B.r + 2) b.wave = 0; }
+  // Vents don't stay plugged for long, so all three must go in one go
+  if (B.kind === 'crud' && b.mood !== 'dizzy' && b.mood !== 'hurt') { const n = S.filled.filter(Boolean).length; if (n !== b.plugged) { b.plugged = n; b.cough = CLOG[rage]; } else if (n && (b.cough -= DT) <= 0) { b.cough = CLOG[rage]; const i = S.filled.findIndex(Boolean); S.filled[i] = 0; b.plugged = n - 1; ev.push({ k: 'cough', ...L.cores[i] }); } }
   // With every vent plugged it chokes, whatever it was doing.
   if (B.kind === 'crud' && b.mood !== 'dizzy' && b.mood !== 'hurt' && b.mood !== 'sleep' && S.filled.every(Boolean)) { b.y = B.y; b.wave = 0; be('dizzy'); at('stun'); }
   switch (b.mood) {
@@ -290,12 +293,12 @@ function fight(L: Level, B: Boss, S: State, b: BossState, c: Controls, ev: Ev[])
       b.from = [b.x, b.y, b.z]; b.to = [x, B.y, z]; be('leap'); } break;
     case 'leap': { const u = Math.min(1, b.t / LEAP), k = u * u * (3 - 2 * u); b.x = b.from[0] + (b.to[0] - b.from[0]) * k; b.z = b.from[2] + (b.to[2] - b.from[2]) * k; b.y = B.y + Math.sin(u * Math.PI) * (B.kind === 'crud' ? 3.4 : 6.4); if (u >= 1) { b.y = B.y; b.wave = B.kind === 'crud' ? 1.6 : 0.8; be('thud'); at('thud'); } break; }
     case 'thud': if (b.t > 0.95) { if (B.kind === 'drill') be('rise'); else next(); } break;
-    case 'stalk': { face(); const s = Math.min(d, (5.6 + rage * 1.1) * DT), k = Math.min(1, (B.r - 1.6) / (hyp(b.x + b.fx * s - B.x, b.z + b.fz * s - B.z) || 1)); b.x = B.x + (b.x + b.fx * s - B.x) * k; b.z = B.z + (b.z + b.fz * s - B.z) * k; b.y += (B.y + HOVER - b.y) * 4 * DT; b.to = [b.x, B.y, b.z]; if (b.t > STALK[rage]) be('hang'); break; }
-    case 'hang': b.y += (B.y + HOVER + 0.8 - b.y) * 8 * DT; if (b.t > 0.5) { b.from = [b.x, b.y, b.z]; b.to = [b.x, B.y, b.z]; be('dive'); } break;
+    case 'stalk': { face(); const s = Math.min(d, (6 + rage * 1.1) * DT), k = Math.min(1, (B.r - 1.6) / (hyp(b.x + b.fx * s - B.x, b.z + b.fz * s - B.z) || 1)); b.x = B.x + (b.x + b.fx * s - B.x) * k; b.z = B.z + (b.z + b.fz * s - B.z) * k; b.y += (B.y + HOVER - b.y) * 4 * DT; b.to = [b.x, B.y, b.z]; if (b.t > STALK[rage]) be('hang'); break; }
+    case 'hang': b.y += (B.y + HOVER + 0.8 - b.y) * 8 * DT; if (b.t > 0.54 - rage * 0.04) { b.from = [b.x, b.y, b.z]; b.to = [b.x, B.y, b.z]; be('dive'); } break;
     case 'dive': b.y = Math.max(B.y, b.y - 34 * DT); if (b.y <= B.y) { if (B.pads.some((q, i) => !(b.spent >> i & 1) && hyp(q.x - b.x, q.z - b.z) < q.r)) { be('dizzy'); at('stun'); } else { b.wave = 0.8; be('thud'); at('thud'); } } break;
     case 'rise': b.y = B.y + HOVER * Math.min(1, b.t / 0.7); if (b.t > 0.7) next(); break;
     case 'spit': {
-      face(); const n = 2 + rage; for (let i = 0; i < n; i++) if (b.t - DT < 0.5 + i * 0.42 && b.t >= 0.5 + i * 0.42) { const T = 0.75 + d * 0.022, g = 22, tx = dx + p.vx * T * 0.55, tz = dz + p.vz * T * 0.55, h = B.kind === 'drill' ? 0 : 3; S.shots.push({ x: b.x, y: b.y + h, z: b.z, vx: tx / T, vz: tz / T, vy: (p.y + 0.2 - b.y - h + 0.5 * g * T * T) / T, life: 4 }); at('spit'); } if (b.t > 0.9 + n * 0.42) next(); break;
+      face(); const n = 2 + rage + (B.kind === 'crud' || B.kind === 'drill' ? 1 : 0); for (let i = 0; i < n; i++) if (b.t - DT < 0.5 + i * 0.42 && b.t >= 0.5 + i * 0.42) { const T = 0.75 + d * 0.022, g = 22, tx = dx + p.vx * T * 0.55, tz = dz + p.vz * T * 0.55, h = B.kind === 'drill' ? 0 : 3; S.shots.push({ x: b.x, y: b.y + h, z: b.z, vx: tx / T, vz: tz / T, vy: (p.y + 0.2 - b.y - h + 0.5 * g * T * T) / T, life: 4 }); at('spit'); } if (b.t > 0.9 + n * 0.42) next(); break;
     }
     case 'hurt': if (B.kind === 'drill') b.y = B.y + HOVER * Math.max(0, Math.min(1, (b.t - 0.5) / 0.8)); if (b.t > 1.3) next(); break;
   }

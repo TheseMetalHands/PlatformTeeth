@@ -1,4 +1,5 @@
 import { Builder } from '../level';
+import { approach, inward } from './kit';
 
 // Canine: wind round and round the fang to its tip. Angles are in degrees and climb to the right.
 export function canine() {
@@ -16,7 +17,7 @@ export function canine() {
   shelf(668, 700, 31.2, 32.2, 1.6); shelf(770, 806, 36.4, 37, 1.6); shelf(850, 890, 41.6, 42.4, 1.5); shelf(940, 985, 46.4, 46.8, 1.6);
   f.drum(0, 0, 44, 52.3, 3, 3.4, 0.6, { k: 1.2 });
 
-  b.start(...P(-22, 14.6, 0), 0); b.hint(...P(-22, 14.6, 0), 7, 'orbit'); b.hint(...P(24, 13, 1), 5, 'climb');
+  { const e = P(-22, 17, 0); approach(b, e, inward(e), ['wide', 'ledge'], { bottom: -14 }); } b.caged(...P(172, 15, 0), 'shot'); b.hint(...P(-22, 14.6, 0), 7, 'orbit'); b.hint(...P(24, 13, 1), 5, 'climb');
   for (const d of [-60, -20, 16, 62, 104, 150, 196, 240, 278]) b.plaque(...P(d, 14.6, 0), 2.6); b.mints(P(-8, 14.6, 0), P(18, 14.6, 0), 4); b.foe('gunk', P(96, 14.4, 0), P(130, 14.4, 0)).foe('gunk', P(-80, 14.4, 0), P(-108, 14.4, 0), 2.6).foe('crust', P(182, 14.6, 0), P(204, 14.6, 0), 1.7); b.coin(...P(222, 15, 0));
   // First turn
   for (const d of [40, 58, 76, 92]) { const y = 1.8 + (d - 28) / 72 * 4.2; b.plaque(...mid(d, y, 1.9), 1.9); b.mint(mid(d, y)[0], y + 0.8, mid(d, y)[2]); } b.foe('gunk', mid(66, 4, 1.9), mid(84, 5, 1.9), 1.6);
@@ -37,7 +38,7 @@ export function canine() {
   for (const d of [776, 798]) b.plaque(...mid(d, 36.7, 1.6), 1.7); b.brush(...mid(803, 37, 1.6), 22.5); for (const y of [39, 40.5, 42]) { const q = mid(803, y); b.mint(q[0], y, q[2]); }
   { const q = P(828, rad(40) + 2.2, 40.8); b.wood(q[0], 40.8, q[2], 1.4, 1.2, yaw(828)); b.coin(...P(812, rad(40) + 5.2, 41.6), true); }
   for (const d of [856, 872, 886]) b.plaque(...mid(d, 41.6 + (d - 850) / 50, 1.5), 1.6); b.foe('gunk', mid(862, 41.8, 1.5), mid(884, 42.2, 1.5), 1.4);
-  { const q = P(907, rad(43) + 2, 43.2), r = P(907, rad(43) + 2, 45.4); b.mover(q, r, 1.3, 1.2, 3.6, 0, yaw(907)); const s = P(928, rad(45) + 1.9, 45.4); b.wood(s[0], 45.4, s[2], 1.4, 0.8, yaw(928)); }
+  { const q = P(907, rad(43) + 2, 43.2), r = P(907, rad(43) + 2, 45.4); b.mover(q, r, 1.3, 1.2, 3.6, 0, yaw(907)); const s = P(934, rad(45) + 1.9, 45.4); b.wood(s[0], 45.4, s[2], 1.4, 0.8, yaw(934)); }
   b.cup(...mid(950, 46.5, 1.6)); for (const d of [960, 978]) b.plaque(...mid(d, 46.7, 1.6), 1.8); { const q = P(1000, rad(47) + 2, 48.6), r = P(1024, rad(48) + 2.1, 50.2); b.wood(q[0], 48.6, q[2], 1.4, 0.9, yaw(1000)); b.wood(r[0], 50.2, r[2], 1.4, 0.9, yaw(1024)); }
   b.plaque(1.4, 52.3, 0.4, 2.4); b.goal(0, 52.3, 0);
   b.guide(-99, 99, 50.8, 99, -99, 99, { look: 'orbit', ax: 0, az: 0, dist: 10, pitch: 0.45 }).guide(-99, 99, -99, 99, -99, 99, { look: 'orbit', ax: 0, az: 0, dist: 11.5, pitch: 0.36 });
