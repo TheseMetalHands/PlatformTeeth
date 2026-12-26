@@ -81,9 +81,10 @@ export function rich(g: G, s: string, cx: number, y: number, size: number, dev: 
   return total;
 }
 export const HINTS: Record<string, string> = {
+  gum: '{shoot} fires paste. It melts bubblegum!', high: 'Too far for one jump. {jump} again in the air, then {dash}!', glide: 'Hold {jump} as you fall to glide right across.', rock: 'That tartar is rock hard. {splat} in the air for a mega splat!',
   move: '{move} to move. Every step polishes the enamel!', jump: '{jump} to jump. Hold it to go higher.',
   stomp: 'Jump on plaque to pop it.', dash: 'Too far to jump? {dash} in the air to dash.',
-  zip: 'Jump up to the floss to ride it. {jump} to let go.', splat: 'Tartar is too hard to stomp. {splat} in the air to splat it!',
+  zip: 'Jump up to the floss to ride it. {jump} to let go.', splat: 'Spiky sides, soft top. {splat} in the air to splat it!',
   rope: 'Grab the floss loop, then {jump} at the top of the swing.', wall: 'Paste is sticky! Push into a wall and {jump} off it.',
   climb: 'Climb to the tip of the fang. {drop} drops through sticks.', soda: 'Soda! Keep climbing! Pop bubbles to bounce.',
   chain: 'Ride the floss to the end and you fly off. Steer onto the next line!',

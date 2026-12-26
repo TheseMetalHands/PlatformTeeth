@@ -83,7 +83,7 @@ export interface Level extends Meta {
 
 type Spot = { x?: number; x1?: number; x2?: number; y?: number; y1?: number; y2?: number };
 /** Walking from x1,y1 to x2,y2 takes `move`, a bit from the sim. */
-export interface Gate { x1: number; y1: number; x2: number; y2: number; move: number; }
+export interface Gate { x1: number; y1: number; x2: number; y2: number; move: number; /** A foothold on the way across. */ via?: { x: number; y: number }; }
 export class LevelBuilder {
   tiles: Uint8Array;
   enemies: Enemy[] = []; movers: Mover[] = []; crumbles: Crumble[] = []; bubbles: Bubble[] = [];
@@ -118,6 +118,7 @@ export class LevelBuilder {
   }
   /** The same for rows. Only the outer walls run through the new rows. */
   insertY(at: number, n: number) {
+    for (const q of this.stops) if (q[1] > at) q[1] += n;
     this.moved.push({ y: at, n });
     const old = this.tiles, w = this.w; this.h += n; this.tiles = new Uint8Array(w * this.h); let l = 0, r = 0; while (l < w && old[(at - 1) * w + l] === SOLID) l++; while (r < w && old[(at - 1) * w + w - 1 - r] === SOLID) r++;
     for (let y = 0; y < this.h; y++) for (let x = 0; x < w; x++) this.tiles[y * w + x] = y < at ? old[y * w + x] : y < at + n ? +(x < l || x >= w - r) : old[(y - n) * w + x];
@@ -125,9 +126,9 @@ export class LevelBuilder {
     for (const q of this.toffees) q.y += q.y > at ? n : 0; for (const q of this.frost) q[1] += q[1] > at ? n : 0; if (this.soda) for (const k of ['triggerY', 'startY', 'stopY'] as const) this.soda[k] = f(this.soda[k]);
   }
   /** Extra seconds for the target time, and the moves made so far, so that a bot's route can follow. */
-  extra = 0; private moved: { x?: number; y?: number; n: number }[] = [];
+  extra = 0; /** Footholds in rooms added to a tower. */ stops: [number, number][] = []; private moved: { x?: number; y?: number; n: number }[] = [];
   private shift(f: (q: Spot) => void) {
-    for (const list of [this.enemies, this.movers, this.crumbles, this.bubbles, this.brushes, this.zips, this.ropes, this.pickups, this.cores, this.checkpoints, this.hints, this.gusts, this.gates, [this.start, this.goal], this.boss ? [this.boss] : []]) for (const q of list) f(q as Spot);
+    for (const list of [this.enemies, this.movers, this.crumbles, this.bubbles, this.brushes, this.zips, this.ropes, this.pickups, this.cores, this.checkpoints, this.hints, this.gusts, this.gates, this.gates.flatMap(q => q.via ?? []), [this.start, this.goal], this.boss ? [this.boss] : []]) for (const q of list) f(q as Spot);
   }
   gum(x: number, y: number, w: number, h: number) { return this.fill(x, y, w, h, GUM); }
   rock(x: number, y: number, w: number, h: number) { return this.fill(x, y, w, h, ROCK); }
@@ -190,7 +191,7 @@ export class LevelBuilder {
 
   build(meta: Meta): Level {
     const along = (stops?: [number, number][]) => stops?.map(([x, y]): [number, number] => { for (const m of this.moved) { if (m.x !== undefined && x >= m.x) x += m.n; if (m.y !== undefined && y > m.y) y += m.n; } return [x, y]; });
-    meta = { ...meta, par: meta.par + this.extra, route: along(meta.route), way: meta.way && Object.fromEntries(Object.entries(meta.way).map(([k, v]) => [k, along(v)!])) };
+    meta = { ...meta, par: meta.par + this.extra, route: along(meta.route)?.concat(this.stops).sort((a, b) => b[1] - a[1]), way: meta.way && Object.fromEntries(Object.entries(meta.way).map(([k, v]) => [k, along(v)!])) };
     const { w, h, tiles } = this;
     const at = (x: number, y: number) => (x < 0 || x >= w || y >= h ? SOLID : y < 0 ? EMPTY : tiles[y * w + x]);
     const breakGroup = new Uint8Array(w * h);
@@ -210,10 +211,12 @@ export class LevelBuilder {
       }
     }
     const polishable = new Uint8Array(w * h);
+    // The floor under a buried crown is out of reach on a first visit, so it doesn't count.
+    const buried = (x: number, y: number) => this.pickups.some(q => q.kind === 'crown' && this.tiles[Math.floor(q.y / T - 3) * w + x] === ROCK && Math.abs(x + 0.5 - q.x / T) < 2 && y > q.y / T && y < q.y / T + 2);
     let polishTotal = 0;
     for (let y = 1; y < h; y++) for (let x = 0; x < w; x++) {
       const t = at(x, y), above = at(x, y - 1);
-      if ((isSlope(t) || t === SOLID) && above === EMPTY) { polishable[y * w + x] = 1; polishTotal++; }
+      if ((isSlope(t) || t === SOLID) && above === EMPTY && !buried(x, y)) { polishable[y * w + x] = 1; polishTotal++; }
     }
     // Coats sit on whichever tile is the surface in each column.
     const coat = new Uint8Array(w * h);

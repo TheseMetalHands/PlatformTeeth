@@ -50,7 +50,9 @@ class Foe {
         const an = mesh(new THREE.CapsuleGeometry(0.018, 0.22, 4, 8), k.ink, [s * 0.14, 0.43, 0]); an.rotation.z = -s * 0.5; b.add(an, mesh(ball, k.coral, [s * 0.205, 0.55, 0], 0.045)); for (const z of [-0.12, 0.12]) b.add(mesh(new THREE.CapsuleGeometry(0.02, 0.1, 4, 8), k.ink, [s * 0.18, -0.4, z])); }
     } else if (e.kind === 'crust') {
       b.add(mesh(lumpy(0.44, i + 2, 0.04, 6), k.tartar, [0, 0.36, 0], [1.15, 0.85, 1])); const cone = new THREE.ConeGeometry(0.13, 0.42, 7);
-      for (let j = 0; j < 13; j++) { const a = j * 2.4, el = 0.25 + (j / 13) * 1.25, d = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el) - 0.15).normalize(); const c = mesh(cone, k.tartar, [d.x * 0.47, 0.36 + d.y * 0.42, d.z * 0.42], 0.75 + h1(j) * 0.5); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); b.add(c); }
+      // Spikes ring its sides only. The soft pink cap says where to hit it.
+      for (let j = 0; j < 12; j++) { const low = j % 2, a = j / 12 * 6.283 + 0.26, el = low ? -0.12 : 0.2, d = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)); if (d.z > 0.75) continue; const c = mesh(cone, k.tartar, [d.x * 0.52, 0.32 + d.y * 0.4, d.z * 0.44], low ? 0.8 : 1); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); b.add(c); }
+      const soft = sugar(0xff7fb0), cap = new THREE.Group(); cap.position.y = 0.6; cap.add(mesh(ball, soft, [0, 0, 0], [0.38, 0.2, 0.34])); for (let j = 0; j < 10; j++) { const a = j / 10 * 6.283; cap.add(mesh(ball, soft, [Math.cos(a) * 0.33, -0.03, Math.sin(a) * 0.3], [0.1, 0.08, 0.1])); } b.add(cap); this.bits.cap = cap;
       b.add(mesh(ball, k.ink, [0, 0.3, 0.37], [0.3, 0.13, 0.1], false)); for (const s of [-1, 1]) { const g = mesh(ball, eyeGlow(0xffb428), [s * 0.13, 0.31, 0.46], [0.062, 0.05, 0.03], false); g.rotation.z = -s * 0.4; b.add(g); }
       for (const s of [-1, 1]) for (const z of [-0.15, 0.2]) b.add(mesh(ball, k.tartar, [s * 0.3, 0.05, z], [0.12, 0.08, 0.13]));
     } else {
@@ -66,7 +68,7 @@ class Foe {
     this.root.position.set(q.x * U, -q.y * U, 0); this.yaw += (q.dir * 0.7 - this.yaw) * Math.min(1, dt * 9 + 0.001); this.turn.rotation.y = this.yaw;
     if (e.kind === 'gunk') { const w = Math.sin(t * 9) * 0.07; this.turn.scale.set(1 + w, 1 - w, 1 + w); }
     if (e.kind === 'bug') { this.turn.rotation.z = Math.sin(t * 5) * 0.08; for (const s of [-1, 1]) this.bits[`w${s}`].rotation.z = s * Math.sin(t * 50) * 0.55; }
-    if (e.kind === 'crust') this.turn.rotation.z = Math.sin(t * 7) * 0.05;
+    if (e.kind === 'crust') { this.turn.rotation.z = Math.sin(t * 7) * 0.05; const w = Math.sin(t * 4) * 0.06; this.bits.cap.scale.set(1 - w, 1 + w * 2, 1 - w); }
     if (e.kind === 'sour') {
       const k = ((t / e.period + e.phase) % 1) * e.period, puff = k > e.period - 0.4 ? (k - e.period + 0.4) / 0.4 : k < 0.15 ? 1 - k / 0.15 : 0; this.bits.head.scale.set(1 + puff * 0.18, 1 - puff * 0.12, 1 + puff * 0.18); this.bits.head.rotation.z = q.dir * puff * 0.25;
       const s = sourShot(e, t); if (s) { this.shot!.visible = true; this.shot!.position.set(s.x * U, -s.y * U, 0); this.shot!.rotation.set(t * 5, t * 7, 0); }
@@ -130,10 +132,11 @@ export class Props3 {
     const { root, k } = this, tileAt = (x: number, y: number) => L.tiles[y * L.w + x];
     this.foes = L.enemies.map((e, i) => { const f = new Foe(e, k, i); root.add(f.root); if (f.shot) root.add(f.shot); return f; });
     const rocks = [0, 1, 2].map(i => { const g = new RoundedBoxGeometry(1.06, 1.04, 3.1, 6, 0.2), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j), y = p.getY(j), z = p.getZ(j), w = Math.sin(x * 7 + z * 5 + i * 2) * Math.sin(y * 6 + z * 4) * 0.09; p.setXYZ(j, x * (1 + w * 0.6), y > 0.4 ? y + Math.min(0, w) : y * (1 + w), z * (1 + w)); } g.computeVertexNormals(); return g; });
+    const wads = [0, 1, 2].map(i => { const g = new THREE.SphereGeometry(0.72, 32, 24), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const x = p.getX(j), y = p.getY(j), z = p.getZ(j), w = 1 + Math.sin(x * 5 + i * 2) * Math.sin(y * 4 + i) * Math.cos(z * 4) * 0.12; p.setXYZ(j, x * w, y * w * 0.94, z * w); } g.computeVertexNormals(); return g; });
     const cone = new THREE.ConeGeometry(0.17, 0.85, 7), spikes: THREE.Matrix4[] = [], q = new THREE.Quaternion();
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const t = tileAt(x, y);
-      if (isPlug(t)) { const o = mesh(rocks[(x + y) % 3], t === TARTAR ? k.tartar : t === GUM ? k.gum : k.rock, [x + 0.5, -y - 0.5, -0.6]); root.add(o); this.tartar.push({ g: L.breakGroup[y * L.w + x], o }); }
+      if (isPlug(t)) { const o = mesh(t === GUM ? wads[(x * 2 + y) % 3] : rocks[(x + y) % 3], t === TARTAR ? k.tartar : t === GUM ? k.gum : k.rock, [x + 0.5, -y - 0.5, -0.6]); if (t === GUM) o.scale.set(1, 1, 1.5); root.add(o); this.tartar.push({ g: L.breakGroup[y * L.w + x], o }); }
       else if (t === SPIKE) for (let j = 0; j < 9; j++) { const s = 0.7 + h1(x * 9 + j) * 0.45; q.setFromEuler(new THREE.Euler((h1(j + x) - 0.5) * 0.35, 0, (h1(j * 3 + x) - 0.5) * 0.35)); spikes.push(new THREE.Matrix4().compose(new THREE.Vector3(x + (j % 3 + 0.5) / 3, -y - 1 + 0.4 * s, 0.6 - Math.floor(j / 3) * 0.7), q, new THREE.Vector3(1, s, 1))); }
       else if (t === ONEWAY && tileAt(x - 1, y) !== ONEWAY) { let n = 1; while (tileAt(x + n, y) === ONEWAY) n++; root.add(mesh(new RoundedBoxGeometry(n + 0.1, 0.24, 1.7, 6, 0.12), k.wood, [x + n / 2, -y - 0.12, -0.1])); }
       else if (t === ACID && tileAt(x, y - 1) !== ACID && tileAt(x - 1, y) !== ACID) { let n = 1, d = 1; while (tileAt(x + n, y) === ACID) n++; while (tileAt(x, y + d) === ACID) d++; const p = new SodaPool(x, n, d); this.pools.push({ p, y: -y - 0.25 }); root.add(p.root); }

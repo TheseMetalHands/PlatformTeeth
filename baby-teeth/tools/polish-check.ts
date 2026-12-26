@@ -5,7 +5,7 @@ import { knownIn, levels, search, solve } from './solver';
 const make = levels.find(f => f().id === process.argv[2])!, L = make();
 const reached = new Uint8Array(L.tiles.length);        // shared by every search below
 const spots = [-1, ...L.checkpoints.keys()], left: number[] = [];
-const from = (c: number) => { const S = newState(L, knownIn(L)), q = c < 0 ? L.start : L.checkpoints[c]; S.clean = reached; S.checkpoint = c; S.p.x = q.x; S.p.y = q.y; if (L.soda) S.sodaDone = true; S.chaseDone = true; S.bossHp = 0; return S; };
+const from = (c: number) => { const S = newState(L, knownIn(L)), q = c < 0 ? L.start : L.checkpoints[c]; S.clean = reached; S.checkpoint = c; S.p.x = q.x; S.p.y = q.y; if (L.soda) S.sodaDone = true; S.chaseDone = true; S.bossHp = 0; if (Math.hypot(q.x - L.goal.x, q.y - L.goal.y) < T * 2) S.p.x += T * 5; return S; };   // starting on the goal would end the search
 solve(L, reached);
 for (const c of spots) search(L, from(c), L.goal.x, L.goal.y, () => false, 30000);
 for (let i = 0; i < reached.length; i++) {

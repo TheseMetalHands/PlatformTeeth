@@ -1,5 +1,7 @@
 // The other three canines: tall climbs to the tip.
 import { LevelBuilder } from '../level';
+import { room, vault } from './gates';
+import { DOUBLE, GLIDE, SHOOT, WAVE } from '../sim';
 
 /** A hollow fang that narrows towards the tip, with ground at the bottom. */
 function fang(h: number, floor: number) {
@@ -27,6 +29,7 @@ export function geyser() {
   b.fill(6, 29, 5, 1); b.crust(6.6, 29, 10); b.ledge(12, 28, 3); b.fountain(12, 28, 3, 12, 3, 0.62); b.mints(13.5, 25, 4, 0, -2.4); b.coin(8, 20); b.ledge(6, 21, 3);
   b.fill(17, 18, 5, 1); b.checkpoint(20, 18); b.bubble(15, 16.4); b.ledge(16, 13, 3); b.fill(11, 10, 4, 1); b.ledge(15, 10, 3); b.goalAt(13, 10);
   const route: Stops = [[19, 96], [26, 96], [20, 86], [11, 86], [16, 73], [28, 66], [6, 54], [13.5, 54], [20, 41], [25, 38], [8, 29], [13.5, 28], [19, 18]];
+  vault(b, 20, 106); room(b, 38, DOUBLE, true); room(b, 14, SHOOT);
   return b.build({ id: 'geyser', name: 'Fizz Geyser', tooth: 'Lower canine', theme: 'canine', blurb: 'Ride the fountains of fizzy mouthwash.', par: 80, spot: 17, mood: 'mint', route });
 }
 
@@ -48,6 +51,7 @@ export function swing() {
   b.brush(6, 33, 2, 1200); b.ledge(9, 27, 3); b.bug(12, 24, 18); b.rope(17, 19, 5.4, 1, 2.5); b.swing(); b.fill(21, 22, 4, 1); b.checkpoint(23, 22);
   b.coin(24.4, 15.6); b.bubble(23.4, 18); b.ledge(17, 19.5, 2); b.ledge(17, 19, 3); b.bubble(14.6, 16.6); b.ledge(16, 13, 3); b.fill(11, 10, 4, 1); b.ledge(15, 10, 3); b.goalAt(13, 10);
   const route: Stops = [[11, 110], [26, 104], [7, 98], [12, 96], [17, 85], [28, 78], [10, 72], [25, 59], [21, 56], [7, 52], [10, 49], [25, 39], [8, 33], [10, 27], [23, 22], [18, 19]];
+  vault(b, 24, 112); room(b, 64, GLIDE); room(b, 28, SHOOT); room(b, 14, DOUBLE, true);
   return b.build({ id: 'swing', name: 'Swing Spire', tooth: 'Upper canine', theme: 'canine', blurb: 'A tower of floss loops and a sideways breeze.', par: 100, spot: 2, mood: 'peach', route });
 }
 
@@ -66,5 +70,6 @@ export function queen() {
   for (let y = 11; y < 22; y++) b.clear(6, y, 20, 1); b.coin(8, 15.6); b.mints(9, 20.6, 3); b.mints(13, 20.6, 3);
   b.fill(5, 18, 2, 4); b.bossAt('queen', 7.4, 25.6, 22, 3); b.goalAt(6.2, 18);
   const route: Stops = [[14, 70], [21, 67], [12, 64], [18, 53], [19, 44], [7, 37], [22, 31], [17, 28], [21, 25], [24, 22]];
+  room(b, 61, GLIDE); room(b, 56, DOUBLE); room(b, 42, SHOOT, true); room(b, 34, WAVE);
   return b.build({ id: 'queen', name: 'The Sugar Queen', tooth: 'Upper canine', theme: 'canine', blurb: 'She rules the sweet shop at the top of the fang.', par: 110, spot: 7, mood: 'candy', route });
 }

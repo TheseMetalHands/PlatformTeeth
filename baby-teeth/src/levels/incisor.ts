@@ -82,6 +82,6 @@ export function incisor() {
   g.gap(4); g.step(1).flat(20);
   b.arc(221, 9, 4, 1.7);
   b.life(62.6, 4.8);
-  perch(b, 34, 11); b.goalAt(231, 11);
+  perch(b, 34, 10); b.goalAt(231, 11);
   return b.build({ id: 'incisor', name: 'The Biting Edge', tooth: 'Central incisor', theme: 'incisor', blurb: 'A fast run along the edge of the front tooth.', par: 75, spot: 14 });
 }

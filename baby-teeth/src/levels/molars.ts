@@ -1,6 +1,7 @@
 // The other seven molars: caves to explore, with three cavities to fill in each.
 // The chewing surface is always at row 17, which is where the cave light starts to fade.
 import { LevelBuilder } from '../level';
+import { cocoon, door, under, vault, wide } from './gates';
 
 const Y = 17;
 /** Solid tooth with a surface of cusps: pairs of [flat, height], ending on a flat. */
@@ -22,11 +23,12 @@ export function bounce() {
   b.brush(15, 36, 2, 1250); b.core(6, 30); b.crust(18, 36, 25); b.checkpoint(33, 36); b.ledge(10, 26, 3); b.coin(5, 23); b.bug(22, 31.6, 27); b.mints(19, 34.8, 5);
   // East: spikes with bubbles over them
   b.clear(85, 17, 4, 11); b.clear(76, 28, 38, 8); b.brush(86, 36, 2, 1980); b.mints(87, 33, 6, 0, -2.6); b.spikes(94, 35, 10); b.bubble(96, 32.6); b.bubble(100, 32); b.mints(96, 30.4, 3, 2, -0.2);
-  b.checkpoint(82, 36); b.core(110, 36); b.sour(107, 36, -1, 2.6); b.gunk(77, 36, 80); b.coin(98, 29.4); b.heart(112, 35);
+  b.checkpoint(82, 36); b.core(110, 36); b.sour(112.6, 36, -1, 2.6); b.gunk(77, 36, 80); b.coin(98, 29.4); b.heart(112, 35);
   // Deep: hop from brush to brush over the soda
   b.clear(36, 36, 4, 6); b.clear(36, 38, 11, 4); b.clear(46, 38, 28, 12); b.brush(37, 42, 2, 1300); b.checkpoint(43, 42);
   b.acid(50, 50, 16, 3); b.fill(54, 48, 3, 5); b.fill(60, 48, 3, 5); b.brush(54.5, 48, 2, 950); b.brush(60.5, 48, 2, 950); b.bug(57.5, 43.6, 57.5, 1.4); b.mints(52, 45, 7, 2, 0);
   b.brush(47, 50, 2, 1450); b.core(69, 50); b.brush(72, 50, 2, 1950); b.clear(71, 28, 6, 11); b.fill(75, 32, 2, 7); b.mints(73, 46, 6, 0, -2.6); b.coin(57, 40.4); b.bubble(51, 43.6);
+  cocoon(b, 65, 11); wide(b, 108, 36); wide(b, 8, 30);
   return b.build({ id: 'bounce', name: 'Popcorn Pits', tooth: 'Lower second molar', theme: 'molar', blurb: 'Big brushes, big bounces. Fill all three cavities.', par: 150, spot: 10, mood: 'candy' });
 }
 
@@ -47,6 +49,7 @@ export function works() {
   b.clear(100, 17, 4, 8); b.ledge(100, 22, 2); b.ledge(102, 19, 2); b.clear(76, 25, 42, 16); b.fill(98, 25, 8, 1); b.clear(98, 25, 8, 1); b.fill(97, 27, 10, 2); b.checkpoint(104, 27); b.gunk(98, 27, 101);
   b.mover(108, 28, 108, 38, 3, 5); b.fill(112, 39, 6, 2); b.coin(116, 28); b.ledge(114, 31, 3); b.sour(116.6, 39, -1, 2.4); b.acid(94, 41, 18, 2); b.mover(103, 38, 97, 36, 3, 4); b.mints(98, 34.6, 5, 1.7, 0.3);
   b.fill(86, 37, 7, 4); b.crust(87, 37, 91); b.acid(82, 41, 4, 2); b.core(79, 41); b.brush(76, 41, 2, 1350); b.ledge(77, 32, 4); b.ledge(82, 31, 4); b.ledge(88, 30, 4); b.ledge(93, 28.4, 3); b.ledge(93, 28, 3); b.mints(83, 29.6, 3);
+  vault(b, 115, 17); wide(b, 80, 41); b.ledge(81, 32, 3); b.insertX(37, 5); door(b, 38, 35, 9);
   return b.build({ id: 'works', name: 'The Soda Works', tooth: 'Lower second molar', theme: 'molar', blurb: 'Cross the fizzing pools. Do not fall in.', par: 170, spot: 19, mood: 'ember', way: { 2: [[10, 46], [33, 47], [34, 35], [8, 33], [11, 24], [12, 17]] } });
 }
 
@@ -66,6 +69,7 @@ export function mines() {
   b.clear(78, 26, 3, 8); b.clear(78, 24, 4, 2); b.tartar(78, 26, 3, 1); b.clear(44, 34, 37, 7); b.checkpoint(77, 41); rungs(b, 78, 41, 27, 1);
   b.toffee(62, 41, 7); b.toffee(70, 41, 5); b.sour(60, 41, 1, 2.4); b.crust(63, 41, 68); b.mints(62, 39.6, 6, 2, 0);
   b.clear(44, 41, 4, 6); b.tartar(44, 41, 4, 1); b.clear(44, 46, 34, 7); b.toffee(50, 53, 7); b.toffee(60, 53, 7); b.gunk(49, 53, 57); b.bug(59, 49.6, 66); b.core(74, 53); b.coin(76, 48); b.ledge(74, 49.4, 3); b.ledge(74, 49, 3); b.mints(52, 51.6, 8, 2, 0); rungs(b, 44, 53, 38);
+  b.checkpoint(80.8, 17); vault(b, 64, 17); wide(b, 74, 15, 18); wide(b, 43, 15); b.insertX(25, 5); door(b, 26, 36, 4);
   return b.build({ id: 'mines', name: 'Toffee Mines', tooth: 'Lower first molar', theme: 'molar', blurb: 'Splat through tartar and toffee to find the cavities.', par: 180, spot: 11, mood: 'amber' });
 }
 
@@ -84,6 +88,7 @@ export function chambers() {
   // Deep: a hall of fountains over soda
   b.clear(80, 33, 5, 4); b.clear(78, 33, 4, 17); b.fountain(78, 50, 4, 17, 4, 0.7); b.clear(42, 38, 40, 12); b.checkpoint(76, 50); b.acid(54, 50, 20, 3); b.fountain(69, 50, 3, 8, 3, 0.62); b.fountain(63, 50, 3, 8, 3, 0.62, 0.35); b.fountain(57, 50, 3, 8, 3, 0.62, 0.7);
   b.mints(70.5, 41.6, 3, -6, 0); b.bug(60, 40, 66, 0.5); b.ledge(66, 45, 3); b.ledge(60, 45, 3); b.core(47, 50); b.gunk(49, 50, 52); b.coin(43.4, 41); b.ledge(42, 43, 3); b.ledge(44, 46.6, 3); b.ledge(45, 46, 3); b.hint(70, 42, 12, 'pulse');
+  vault(b, 113, 17); wide(b, 49, 50); wide(b, 41, 17, 18); b.insertX(22, 5); door(b, 23, 43, 6);
   return b.build({ id: 'chambers', name: 'Fizz Chambers', tooth: 'Upper first molar', theme: 'molar', blurb: 'Time the fountains to reach every cavity.', par: 170, spot: 1, mood: 'mint' });
 }
 
@@ -102,6 +107,8 @@ export function lines() {
   // Deep: a pool under a string of loops
   b.clear(84, 43, 3, 8); b.tartar(84, 37, 3, 6); b.hint(83, 32, 8, 'tartar'); b.clear(44, 45, 43, 9); b.checkpoint(82, 54); rungs(b, 84, 54, 37, 1); b.acid(54, 54, 22, 3);
   b.rope(72, 45, 4.4, 0.9, 2.5); b.swing(3); b.rope(65, 45, 4.4, 0.9, 2.5, 0.5); b.swing(3); b.rope(58, 45, 4.4, 0.9, 2.5); b.swing(3); b.core(48, 54); b.gunk(49, 54, 52.4); b.coin(61.6, 47); b.sour(46, 54, 1, 2.6);
+  under(b, 115, 43, 33); b.fill(120, 31, 9, 2); b.ledge(117, 34, 3); b.ledge(111, 40, 3);
+  b.insertX(49, 5); door(b, 50, 54, 9); wide(b, 40, 17, 18, true); wide(b, 10, 37);
   return b.build({ id: 'lines', name: 'Floss Works', tooth: 'Upper first molar', theme: 'molar', blurb: 'Great caves strung with floss lines and loops.', par: 190, spot: 8, mood: 'peach' });
 }
 
@@ -117,8 +124,9 @@ export function decay() {
   b.clear(80, 17, 3, 9); rungs(b, 80, 26, 18, 1); b.clear(78, 22, 30, 4); b.checkpoint(83, 26); b.clear(88, 26, 14, 8); b.spikes(88, 33, 14); b.crumble(89, 26, 2); b.crumble(92.5, 27, 2); b.crumble(96, 26, 2); b.crumble(99.5, 26, 2); b.bug(90, 23, 98, 0.4); b.mints(89.6, 24.6, 6, 2, 0); b.gunk(103, 26, 106);
   b.clear(105, 26, 3, 15); b.ledge(105, 26, 3); rungs(b, 105, 41, 27, 1); b.clear(84, 37, 24, 4); b.sour(97, 41, 1, 2.2); b.crust(87, 41, 94); b.core(85.6, 41); b.checkpoint(102, 41); b.mints(88, 39.6, 6, 2, 0); b.brush(88, 33, 1, 1150); b.brush(101, 33, 1, 1150); b.ledge(88, 30, 1); b.heart(107, 23);
   // Deep: a long gauntlet between the two
-  b.clear(34, 34, 3, 16); rungs(b, 34, 50, 38, 1); b.ledge(34, 38, 3); b.clear(34, 46, 46, 4); b.checkpoint(38, 50); b.gunk(41, 50, 46); b.spikes(47, 49, 5); b.fill(52, 48, 2, 2); b.spikes(54, 49, 5); b.bug(48, 47.2, 58, 0.3); b.crust(60, 50, 65); b.sour(76, 50, -1, 2.2); b.mints(42, 48.6, 4); b.mints(60, 48.6, 5);
+  b.clear(34, 34, 3, 16); rungs(b, 34, 50, 38, 1); b.ledge(34, 38, 3); b.clear(34, 46, 46, 4); b.checkpoint(38, 50); b.gunk(39, 50, 42.8); b.spikes(47, 49, 5); b.fill(52, 48, 2, 2); b.spikes(54, 49, 5); b.bug(48, 47.2, 58, 0.3); b.crust(60, 50, 65); b.sour(76, 50, -1, 2.2); b.mints(42, 48.6, 4); b.mints(60, 48.6, 5);
   b.core(73, 50); b.clear(66, 42, 14, 4); b.ledge(66, 46, 4); b.ledge(74, 46, 6); b.coin(78, 43.4); b.toffee(66, 50, 5);
+  b.insertX(87, 5); door(b, 88, 41, 4); wide(b, 74, 15, 18, true); under(b, 60, 50, 46); wide(b, 43, 15, 11, true);
   return b.build({ id: 'decay', name: 'Dark Decay', tooth: 'Upper second molar', theme: 'molar', blurb: 'The darkest tooth in the mouth. Stay close to the light.', par: 190, spot: 0, mood: 'night', tune: 'night', dark: true });
 }
 
@@ -135,5 +143,6 @@ export function king() {
   // The court
   b.clear(117, 30, 29, 18); b.checkpoint(119, 48); b.hint(116, 38, 30, 'king'); b.coin(144.6, 38.4); b.ledge(143, 40, 3); b.brush(144, 48, 1, 1300); b.brush(145, 48, 1, 1300);
   b.fill(117, 48, 31, 14); b.bossAt('king', 121, 142, 48, 3); b.goalAt(119, 48);
+  wide(b, 92, 42, 18, true); wide(b, 66, 42, 11, true); b.insertX(40, 6); door(b, 41, 29, 7); under(b, 39, 29, 22);
   return b.build({ id: 'king', name: 'King Tartar', tooth: 'Upper second molar', theme: 'molar', blurb: 'The source of all the plaque. Finish this.', par: 120, spot: 9, mood: 'ember', tune: 'rush' });
 }

@@ -526,6 +526,8 @@ function touch(L: Level, S: SimState, ev: Ev[], tile: (x: number, y: number) => 
     const kill = () => { S.killed[i] = 1; ev.push({ k: 'kill', i, x: q.x, y: ey }); };
     if (p.splat === 2) { kill(); return; }
     if (e.kind === 'crust') {
+      // Its soft cap only bounces you; it takes a splat to get through.
+      if (p.vy > 0 && p.y < ey + 6) { p.vy = c.jump ? -640 : -480; p.cut = true; ev.push({ k: 'bounce', x: q.x, y: ey }); return; }
       if (p.dashT > 0) { p.dashT = 0; p.vx = -p.face * 420; p.vy = -380; p.lock = 0.18; ev.push({ k: 'bounce', x: q.x, y: ey }); return; }
     } else {
       if (p.dashT > 0) { kill(); p.canDash = p.canDouble = true; return; }
